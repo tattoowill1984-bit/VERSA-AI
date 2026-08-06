@@ -1,10 +1,18 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { SensorStreamer, BoundingOverlay, SensorEnergyState } from '../utils/SensorStreamer.js';
+import { LocalSLMClassifier, SYSTEM_LOCAL_SLM_CLASSIFIER, TokenConservationConfig } from '../utils/LocalSLMClassifier.js';
 
 export function useCameraStream() {
   const [cameraActive, setCameraActive] = useState(false);
   const [autoObserve, setAutoObserve] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Token Conservation & Downsampling Configuration State
+  const [tokenConfig, setTokenConfig] = useState<TokenConservationConfig>(
+    SYSTEM_LOCAL_SLM_CLASSIFIER.getConfig()
+  );
+  const [lastFrameSizeBytes, setLastFrameSizeBytes] = useState<number>(0);
+  const [slmStats, setSlmStats] = useState(SYSTEM_LOCAL_SLM_CLASSIFIER.getStats());
 
   // Sensor Gating & Overlay States
   const [showOverlays, setShowOverlays] = useState(true);
@@ -22,6 +30,12 @@ export function useCameraStream() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const sensorStreamerRef = useRef<SensorStreamer>(new SensorStreamer());
+  const slmClassifierRef = useRef<LocalSLMClassifier>(SYSTEM_LOCAL_SLM_CLASSIFIER);
+
+  const updateTokenConfig = useCallback((newConfig: Partial<TokenConservationConfig>) => {
+    slmClassifierRef.current.updateConfig(newConfig);
+    setTokenConfig(slmClassifierRef.current.getConfig());
+  }, []);
 
   // Connect stream to video element whenever videoRef or cameraActive changes
   const attachStreamToVideo = useCallback(() => {
@@ -102,53 +116,71 @@ export function useCameraStream() {
     return () => clearInterval(interval);
   }, [cameraActive, showOverlays]);
 
-  // Function to capture the current frame as base64 JPEG
-  const captureFrame = useCallback((): { mimeType: string; data: string } | null => {
-    if (!streamRef.current || !cameraActive) return null;
+  // Function to capture the current frame as base64 JPEG with downsampling
+  const captureFrame = useCallback(
+    (customQuality?: number): { mimeType: string; data: string; sizeBytes: number } | null => {
+      if (!streamRef.current || !cameraActive) return null;
 
-    // Create offscreen canvas if videoRef canvas isn't attached
-    const canvas = canvasRef.current || document.createElement('canvas');
-    const video = videoRef.current;
+      const canvas = canvasRef.current || document.createElement('canvas');
+      const video = videoRef.current;
 
-    let width = 640;
-    let height = 480;
+      // Downsampling target dimensions based on config
+      let targetW = 320;
+      let targetH = 240;
 
-    if (video && video.videoWidth && video.videoHeight) {
-      width = video.videoWidth;
-      height = video.videoHeight;
-    }
-
-    canvas.width = width;
-    canvas.height = height;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-
-    if (video && video.readyState >= 2) {
-      ctx.drawImage(video, 0, 0, width, height);
-    } else if (streamRef.current) {
-      try {
-        const track = streamRef.current.getVideoTracks()[0];
-        if (track && 'ImageCapture' in window) {
-          // Handled asynchronously if needed
-        }
-      } catch (e) {
-        console.warn('ImageCapture fallback error:', e);
+      if (tokenConfig.downsampleResolution === '480x360') {
+        targetW = 480;
+        targetH = 360;
+      } else if (tokenConfig.downsampleResolution === '640x480') {
+        targetW = 640;
+        targetH = 480;
       }
-      if (video) ctx.drawImage(video, 0, 0, width, height);
-    }
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-    const match = dataUrl.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
-    if (match) {
-      return {
-        mimeType: match[1],
-        data: match[2],
-      };
-    }
+      canvas.width = targetW;
+      canvas.height = targetH;
 
-    return null;
-  }, [cameraActive]);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+
+      if (video && video.readyState >= 2) {
+        ctx.drawImage(video, 0, 0, targetW, targetH);
+      } else if (streamRef.current && video) {
+        ctx.drawImage(video, 0, 0, targetW, targetH);
+      }
+
+      const quality = customQuality ?? tokenConfig.jpegQuality;
+      const dataUrl = canvas.toDataURL('image/jpeg', quality);
+      const match = dataUrl.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
+      if (match) {
+        const base64Data = match[2];
+        const approxBytes = Math.round((base64Data.length * 3) / 4);
+        setLastFrameSizeBytes(approxBytes);
+
+        return {
+          mimeType: match[1],
+          data: base64Data,
+          sizeBytes: approxBytes,
+        };
+      }
+
+      return null;
+    },
+    [cameraActive, tokenConfig.downsampleResolution, tokenConfig.jpegQuality]
+  );
+
+  // Local SLM Classifier Evaluation helper
+  const evaluateLocalSLM = useCallback(
+    (manualTrigger = false) => {
+      const result = slmClassifierRef.current.evaluateFrame(
+        sensorState.motionEnergy,
+        sensorState.audioEnergy,
+        manualTrigger
+      );
+      setSlmStats(slmClassifierRef.current.getStats());
+      return result;
+    },
+    [sensorState.motionEnergy, sensorState.audioEnergy]
+  );
 
   // Cleanup on unmount
   useEffect(() => {
@@ -182,6 +214,12 @@ export function useCameraStream() {
     boundingOverlays,
     sensorState,
     setGatingMode,
+    // Token Conservation & Local SLM
+    tokenConfig,
+    updateTokenConfig,
+    lastFrameSizeBytes,
+    slmStats,
+    evaluateLocalSLM,
   };
 }
 

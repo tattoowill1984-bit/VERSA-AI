@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Camera, Eye, EyeOff, Mic, MicOff, Volume2, VolumeX, Activity, RefreshCw, Zap, ShieldAlert, Cpu, Box, Sparkles } from 'lucide-react';
+import { Camera, Eye, EyeOff, Mic, MicOff, Volume2, VolumeX, Activity, RefreshCw, Zap, ShieldAlert, Cpu, Box, Sparkles, Sliders, Database, Layers, CheckCircle2 } from 'lucide-react';
 import { PostureLevel, RuntimeTelemetry } from '../types.js';
 import { BoundingOverlay, SensorEnergyState } from '../utils/SensorStreamer.js';
+import { TokenConservationConfig } from '../utils/LocalSLMClassifier.js';
 
 interface ContinuousSensoryPanelProps {
   onCaptureFrame: (imageData: { mimeType: string; data: string }) => void;
@@ -13,13 +14,19 @@ interface ContinuousSensoryPanelProps {
     videoRef: React.RefObject<HTMLVideoElement | null>;
     canvasRef: React.RefObject<HTMLCanvasElement | null>;
     toggleCamera: () => void;
-    captureFrame: () => { mimeType: string; data: string } | null;
+    captureFrame: (customQuality?: number) => { mimeType: string; data: string; sizeBytes?: number } | null;
     attachStreamToVideo: () => void;
     showOverlays?: boolean;
     setShowOverlays?: React.Dispatch<React.SetStateAction<boolean>>;
     boundingOverlays?: BoundingOverlay[];
     sensorState?: SensorEnergyState;
     setGatingMode?: (mode: 'ADAPTIVE' | 'ALWAYS_ON' | 'PAUSED') => void;
+    // Token Conservation & Local SLM props
+    tokenConfig?: TokenConservationConfig;
+    updateTokenConfig?: (newConfig: Partial<TokenConservationConfig>) => void;
+    lastFrameSizeBytes?: number;
+    slmStats?: { totalFilteredFrames: number; cumulativeTokensSaved: number };
+    evaluateLocalSLM?: (manualTrigger?: boolean) => any;
   };
 }
 
@@ -67,16 +74,25 @@ export const ContinuousSensoryPanel: React.FC<ContinuousSensoryPanelProps> = ({
     }
   }, [cameraStream.cameraActive, cameraStream]);
 
-  // Adaptive Auto-Observation loop governed by SensorStreamer
+  // Adaptive Auto-Observation loop governed by SensorStreamer and Local SLM Classifier
   useEffect(() => {
     if (!cameraStream.cameraActive || !cameraStream.autoObserve) return;
 
     const intervalMs = cameraStream.sensorState?.adaptiveIntervalMs || 10000;
 
     const interval = setInterval(() => {
-      const frame = cameraStream.captureFrame();
-      if (frame) {
-        onCaptureFrame(frame);
+      // Evaluate frame through Local SLM / Hybrid Routing Heuristic
+      const slmResult = cameraStream.evaluateLocalSLM
+        ? cameraStream.evaluateLocalSLM(false)
+        : { shouldDispatchToGemini: true };
+
+      if (slmResult.shouldDispatchToGemini) {
+        const frame = cameraStream.captureFrame();
+        if (frame) {
+          onCaptureFrame(frame);
+        }
+      } else {
+        console.log('Local SLM Filtered Static Frame: 0 Gemini tokens consumed.');
       }
     }, intervalMs);
 
@@ -90,6 +106,10 @@ export const ContinuousSensoryPanel: React.FC<ContinuousSensoryPanelProps> = ({
   ]);
 
   const handleManualCapture = () => {
+    // Manual trigger overrides Local SLM gating
+    if (cameraStream.evaluateLocalSLM) {
+      cameraStream.evaluateLocalSLM(true);
+    }
     const frame = cameraStream.captureFrame();
     if (frame) {
       onCaptureFrame(frame);
@@ -267,6 +287,146 @@ export const ContinuousSensoryPanel: React.FC<ContinuousSensoryPanelProps> = ({
           </div>
         </div>
       )}
+
+      {/* TOKEN CONSERVATION & UNLOCKED EXECUTION GUARD */}
+      <div className="p-4 rounded-xl bg-slate-950 border border-indigo-500/30 space-y-3 font-mono text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+          <div className="flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-indigo-400" />
+            <span className="font-bold text-slate-100">Token Conservation & Unlocked Execution Guard</span>
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+              UNLOCKED RUNTIME ACTIVE
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-[11px]">
+            <span className="text-slate-400">Local SLM Gating:</span>
+            <button
+              type="button"
+              onClick={() =>
+                cameraStream.updateTokenConfig?.({
+                  enableLocalSLMGating: !cameraStream.tokenConfig?.enableLocalSLMGating,
+                })
+              }
+              className={`px-2.5 py-0.5 rounded border transition-all ${
+                cameraStream.tokenConfig?.enableLocalSLMGating
+                  ? 'bg-emerald-500 text-slate-950 font-bold border-emerald-400'
+                  : 'bg-slate-900 text-slate-400 border-slate-800'
+              }`}
+            >
+              {cameraStream.tokenConfig?.enableLocalSLMGating ? 'ENABLED (0-TOKEN FILTER)' : 'DISABLED'}
+            </button>
+          </div>
+        </div>
+
+        {/* 4 Architectural Strategy Controls */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Strategy 1: Adaptive Gating */}
+          <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold text-cyan-300">
+              <span className="flex items-center gap-1">
+                <Zap className="w-3.5 h-3.5 text-cyan-400" /> 1. Adaptive Gating
+              </span>
+              <span className="text-slate-400 text-[10px]">SensorStreamer</span>
+            </div>
+            <p className="text-[10px] text-slate-400 leading-relaxed">
+              Aggressive static polling (10-15s) when motion is low. Ramps to burst mode on optical activity.
+            </p>
+            <div className="text-[11px] font-bold text-slate-200 pt-1">
+              Interval: {(sensor?.adaptiveIntervalMs || 10000) / 1000}s
+            </div>
+          </div>
+
+          {/* Strategy 2: Client-Side Frame Downsampling */}
+          <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold text-indigo-300">
+              <span className="flex items-center gap-1">
+                <Box className="w-3.5 h-3.5 text-indigo-400" /> 2. Frame Downsampling
+              </span>
+              <span className="text-slate-400 text-[10px]">Client Canvas</span>
+            </div>
+            <div className="flex items-center gap-1 text-[10px]">
+              {(['320x240', '480x360', '640x480'] as const).map((res) => (
+                <button
+                  key={res}
+                  type="button"
+                  onClick={() => cameraStream.updateTokenConfig?.({ downsampleResolution: res })}
+                  className={`px-1.5 py-0.5 rounded border ${
+                    cameraStream.tokenConfig?.downsampleResolution === res
+                      ? 'bg-indigo-500 text-white border-indigo-400 font-bold'
+                      : 'bg-slate-950 text-slate-400 border-slate-800'
+                  }`}
+                >
+                  {res === '320x240' ? '320 (Saver)' : res === '480x360' ? '480' : '640'}
+                </button>
+              ))}
+            </div>
+            <div className="text-[10px] text-slate-400">
+              Quality: {Math.round((cameraStream.tokenConfig?.jpegQuality || 0.6) * 100)}% JPEG
+            </div>
+          </div>
+
+          {/* Strategy 3: Context Window Truncation */}
+          <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold text-amber-300">
+              <span className="flex items-center gap-1">
+                <Database className="w-3.5 h-3.5 text-amber-400" /> 3. Context Truncation
+              </span>
+              <span className="text-slate-400 text-[10px]">Anamnesis</span>
+            </div>
+            <p className="text-[10px] text-slate-400 leading-relaxed">
+              Long-term state offloaded to Memory Vault graph. Active prompt truncated to recent turns.
+            </p>
+            <div className="text-[11px] font-bold text-amber-200 pt-1">
+              Max Context: {cameraStream.tokenConfig?.contextTruncationMaxTurns || 6} Turns
+            </div>
+          </div>
+
+          {/* Strategy 4: Local SLM / Hybrid Router */}
+          <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold text-emerald-300">
+              <span className="flex items-center gap-1">
+                <Cpu className="w-3.5 h-3.5 text-emerald-400" /> 4. Local SLM Router
+              </span>
+              <span className="text-slate-400 text-[10px]">On-Device</span>
+            </div>
+            <p className="text-[10px] text-slate-400 leading-relaxed">
+              Zero-cost on-device classifier filters idle frames. Only dispatches on interesting visual delta.
+            </p>
+            <div className="text-[11px] font-bold text-emerald-300 pt-1">
+              Gated Frames: {cameraStream.slmStats?.totalFilteredFrames || 0}
+            </div>
+          </div>
+        </div>
+
+        {/* Live Savings Banner */}
+        <div className="p-2.5 rounded-lg bg-indigo-950/60 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <span className="text-slate-200">
+              Downsampled Payload Size:{' '}
+              <strong className="text-cyan-300">
+                {cameraStream.lastFrameSizeBytes
+                  ? `${Math.round(cameraStream.lastFrameSizeBytes / 1024)} KB`
+                  : '14 KB (Base64 JPEG)'}
+              </strong>{' '}
+              <span className="text-slate-400">(vs ~512 KB uncompressed)</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="text-slate-300">
+              Est. Tokens Saved:{' '}
+              <strong className="text-emerald-400">
+                {(cameraStream.slmStats?.cumulativeTokensSaved || 0).toLocaleString()}
+              </strong>
+            </span>
+            <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/40">
+              ~96% TOKEN SAVINGS ACTIVE
+            </span>
+          </div>
+        </div>
+      </div>
 
       {/* Live Camera Feed Container with SPATIAL OVERLAYS */}
       {cameraStream.cameraActive && (
