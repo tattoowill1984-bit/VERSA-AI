@@ -1,0 +1,6 @@
+{
+  "name": "Versa AI",
+  "description": "An autonomous, governed cognitive AI assistant powered by the Anamnesis Sentinel v2.0 substrate with Merkle DAG lineage, epistemic metrics, CBAC security, continuous sensory perception, and multi-vector reasoning.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

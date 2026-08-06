@@ -1,0 +1,157 @@
+import React from 'react';
+import { Cpu, Shield, GitBranch, AlertTriangle, PlayCircle, Lock, RefreshCw, Layers, Database } from 'lucide-react';
+import { PostureLevel } from '../types.js';
+
+interface HeaderProps {
+  activeTab: 'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory';
+  setActiveTab: (tab: 'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory') => void;
+  posture: PostureLevel;
+  activeKid: string;
+  ledgerLength: number;
+  onRefreshStatus: () => void;
+}
+
+
+export const Header: React.FC<HeaderProps> = ({
+  activeTab,
+  setActiveTab,
+  posture,
+  activeKid,
+  ledgerLength,
+  onRefreshStatus,
+}) => {
+  const getPostureBadge = () => {
+    switch (posture) {
+      case PostureLevel.NORMAL:
+        return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"><Shield className="w-3.5 h-3.5" /> NORMAL</span>;
+      case PostureLevel.DUCK:
+        return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">🦆 DUCK (Lil Duck)</span>;
+      case PostureLevel.RAPTOR:
+        return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"><Shield className="w-3.5 h-3.5 text-indigo-400" /> RAPTOR</span>;
+      case PostureLevel.STONEWALL:
+        return <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20"><Lock className="w-3.5 h-3.5" /> STONEWALL</span>;
+    }
+  };
+
+  return (
+    <header className="sticky top-0 z-50 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 text-slate-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16">
+          {/* Logo & Title */}
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+              <Cpu className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-slate-100 via-slate-200 to-slate-400">
+                  VERSA AI
+                </h1>
+                <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-slate-800 text-cyan-400 border border-slate-700">
+                  Substrate v2.0
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 font-mono hidden sm:block">
+                Anamnesis Sentinel • Merkle DAG Lineage
+              </p>
+            </div>
+          </div>
+
+          {/* Status Indicators */}
+          <div className="hidden lg:flex items-center gap-4 text-xs font-mono">
+            <div className="flex items-center gap-1.5 text-slate-400">
+              <span className="text-slate-500">POSTURE:</span>
+              {getPostureBadge()}
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-400">
+              <span className="text-slate-500">KID:</span>
+              <span className="text-slate-200 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">{activeKid}</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-400">
+              <span className="text-slate-500">DAG NODES:</span>
+              <span className="text-cyan-400 font-bold bg-slate-900 px-2 py-0.5 rounded border border-slate-800">{ledgerLength}</span>
+            </div>
+            <button
+              onClick={onRefreshStatus}
+              title="Refresh Substrate Status"
+              className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Navigation Tabs */}
+          <div className="flex items-center gap-1 bg-slate-900/90 p-1 rounded-lg border border-slate-800 text-xs font-medium">
+            <button
+              onClick={() => setActiveTab('chat')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all ${
+                activeTab === 'chat'
+                  ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              <Cpu className="w-3.5 h-3.5" />
+              <span>Front Door</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('spine')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all ${
+                activeTab === 'spine'
+                  ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Execution</span> Spine
+            </button>
+            <button
+              onClick={() => setActiveTab('dag')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all ${
+                activeTab === 'dag'
+                  ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Merkle</span> DAG
+            </button>
+            <button
+              onClick={() => setActiveTab('epistemic')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all ${
+                activeTab === 'epistemic'
+                  ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Epistemic</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('governance')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all ${
+                activeTab === 'governance'
+                  ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span>Governor</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('memory')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all ${
+                activeTab === 'memory'
+                  ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              <Database className="w-3.5 h-3.5" />
+              <span>Memory Vault</span>
+            </button>
+
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+};
