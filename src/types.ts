@@ -119,6 +119,48 @@ export interface ExecutionSpineStep {
   timestamp: number;
 }
 
+export interface AutonomousToolCall {
+  toolId: string;
+  toolName: string;
+  category: 'terminal' | 'code_sandbox' | 'math_prover' | 'memory_vault' | 'api_navigator';
+  args: Record<string, any>;
+  status: 'SUCCESS' | 'FAILED' | 'RUNNING';
+  output: string;
+  executionTimeMs: number;
+  timestamp: number;
+}
+
+export interface LongHorizonMilestone {
+  stepIndex: number;
+  title: string;
+  description: string;
+  status: 'COMPLETED' | 'IN_PROGRESS' | 'PENDING' | 'HALTED';
+  output?: string;
+  invariantsChecked: boolean;
+}
+
+export interface LongHorizonGoal {
+  goalId: string;
+  title: string;
+  targetObjective: string;
+  milestones: LongHorizonMilestone[];
+  currentStepIndex: number;
+  status: 'ACTIVE' | 'COMPLETED' | 'PAUSED';
+  created_at: number;
+  updated_at: number;
+  checkpoints: { timestamp: number; stateHash: string; summary: string }[];
+}
+
+export interface DeepReasoningProof {
+  proofId: string;
+  problemType: 'FORMAL_MATH_PROOF' | 'NOVEL_LOGIC_PUZZLE' | 'ZERO_SHOT_DEDUCTION';
+  premise: string;
+  steps: { stepNumber: number; statement: string; justification: string; verified: boolean }[];
+  invariants: string[];
+  epistemicConfidence: number;
+  qed: boolean;
+}
+
 export interface VersaExecutionResult {
   executionId: string;
   userPrompt: string;
@@ -135,6 +177,9 @@ export interface VersaExecutionResult {
     safeguardsTriggered: boolean;
     findings: string[];
   };
+  toolInvocations?: AutonomousToolCall[];
+  deepReasoningProof?: DeepReasoningProof;
+  activeLongHorizonGoal?: LongHorizonGoal;
   governancePassed: boolean;
   governanceReason: string;
 }

@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import {
   ArtifactType,
+  AutonomousToolCall,
   CommitReceipt,
   ExecutionSpineStep,
   FormalArtifact,
+  LongHorizonGoal,
   PermissionNamespace,
   PostureLevel,
   VersaExecutionResult,
@@ -15,6 +17,8 @@ import { FormalPolicyContract, SYSTEM_GOVERNOR } from './governor.js';
 import { SYSTEM_KMS } from './kms.js';
 import { ImmutableEventLedger } from './ledger.js';
 import { SYSTEM_REGISTRY } from './registry.js';
+import { SYSTEM_TOOL_REGISTRY } from './autonomousTools.ts';
+import { SYSTEM_LONG_HORIZON_PLANNER } from './longHorizonPlanner.ts';
 
 export class VersaEngine {
   private kms = SYSTEM_KMS;
@@ -171,6 +175,84 @@ export class VersaEngine {
 
     // 4. FAST LOOP TRIAGE
     addSpineStep('FAST LOOP', 'Operational Layer', 'PASSED', 'Triage completed: Routed to Anamnesis memory retrieval and Cognitive Fabric.');
+
+    // 4b. AUTONOMOUS TOOL DISPATCH
+    const toolInvocations: AutonomousToolCall[] = [];
+    const lowerPrompt = userPrompt.toLowerCase();
+
+    if (
+      lowerPrompt.includes('run') ||
+      lowerPrompt.includes('execute') ||
+      lowerPrompt.includes('command') ||
+      lowerPrompt.includes('terminal') ||
+      lowerPrompt.includes('code') ||
+      lowerPrompt.includes('tool') ||
+      lowerPrompt.includes('workflow') ||
+      lowerPrompt.includes('math') ||
+      lowerPrompt.includes('proof') ||
+      lowerPrompt.includes('search')
+    ) {
+      if (lowerPrompt.includes('terminal') || lowerPrompt.includes('command') || lowerPrompt.includes('run')) {
+        const toolRes = await SYSTEM_TOOL_REGISTRY.executeTool('terminal_command', {
+          cmd: userPrompt.length < 40 ? userPrompt : 'status --verify-invariants',
+        });
+        toolInvocations.push(toolRes);
+      }
+      if (lowerPrompt.includes('code') || lowerPrompt.includes('eval')) {
+        const toolRes = await SYSTEM_TOOL_REGISTRY.executeTool('code_sandbox', {
+          code: 'console.log("Versa autonomous sandbox verified.");',
+        });
+        toolInvocations.push(toolRes);
+      }
+      if (lowerPrompt.includes('math') || lowerPrompt.includes('proof') || lowerPrompt.includes('logic')) {
+        const toolRes = await SYSTEM_TOOL_REGISTRY.executeTool('math_prover', {
+          problem: userPrompt,
+        });
+        toolInvocations.push(toolRes);
+      }
+      if (lowerPrompt.includes('search') || lowerPrompt.includes('memory')) {
+        const toolRes = await SYSTEM_TOOL_REGISTRY.executeTool('memory_vault_query', {
+          query: userPrompt,
+        });
+        toolInvocations.push(toolRes);
+      }
+
+      if (toolInvocations.length > 0) {
+        addSpineStep(
+          'AUTONOMOUS TOOLS',
+          'Agentic Action Layer',
+          'PASSED',
+          `Dispatched ${toolInvocations.length} autonomous tool(s). Captured outputs in Merkle DAG.`,
+          toolInvocations
+        );
+      }
+    }
+
+    // 4c. LONG-HORIZON GOAL PLANNER & STATE GRAPH
+    let activeLongHorizonGoal: LongHorizonGoal | undefined = undefined;
+    const isLongHorizonRequested =
+      lowerPrompt.includes('workflow') ||
+      lowerPrompt.includes('plan') ||
+      lowerPrompt.includes('goal') ||
+      lowerPrompt.includes('long-horizon') ||
+      lowerPrompt.includes('multi-step') ||
+      lowerPrompt.includes('deploy') ||
+      userPrompt.length > 80;
+
+    if (isLongHorizonRequested) {
+      activeLongHorizonGoal = SYSTEM_LONG_HORIZON_PLANNER.createGoalFromObjective(userPrompt);
+      // Advance by one step autonomously
+      const advanced = SYSTEM_LONG_HORIZON_PLANNER.advanceGoal(activeLongHorizonGoal.goalId);
+      if (advanced) activeLongHorizonGoal = advanced;
+
+      addSpineStep(
+        'LONG-HORIZON PLANNER',
+        'State Trajectory Layer',
+        'PASSED',
+        `Tracking goal '${activeLongHorizonGoal.title}' [Step ${activeLongHorizonGoal.currentStepIndex + 1}/${activeLongHorizonGoal.milestones.length}]. Checkpoints persisted.`,
+        activeLongHorizonGoal
+      );
+    }
 
     // 5. ANAMNESIS & MEMGATE RETRIEVAL
     const authResult = this.guard.authorize(execToken, PermissionNamespace.READ_MEMORY);
@@ -338,6 +420,9 @@ export class VersaEngine {
       commitReceipt,
       leafMerkleNode: leafNode,
       tauSimulation: tauSim,
+      toolInvocations: toolInvocations.length > 0 ? toolInvocations : undefined,
+      deepReasoningProof: unifiedResult.deepReasoningProof,
+      activeLongHorizonGoal,
       governancePassed: true,
       governanceReason: policyEvaluation.reason,
     };

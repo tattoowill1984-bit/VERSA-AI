@@ -1,13 +1,27 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { SensorStreamer, BoundingOverlay, SensorEnergyState } from '../utils/SensorStreamer.js';
 
 export function useCameraStream() {
   const [cameraActive, setCameraActive] = useState(false);
   const [autoObserve, setAutoObserve] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Sensor Gating & Overlay States
+  const [showOverlays, setShowOverlays] = useState(true);
+  const [boundingOverlays, setBoundingOverlays] = useState<BoundingOverlay[]>([]);
+  const [sensorState, setSensorState] = useState<SensorEnergyState>({
+    motionEnergy: 0,
+    audioEnergy: 0,
+    isStaticGated: false,
+    adaptiveIntervalMs: 2500,
+    activeFPS: 0.4,
+    gatingMode: 'ADAPTIVE',
+  });
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const sensorStreamerRef = useRef<SensorStreamer>(new SensorStreamer());
 
   // Connect stream to video element whenever videoRef or cameraActive changes
   const attachStreamToVideo = useCallback(() => {
@@ -27,6 +41,7 @@ export function useCameraStream() {
       });
       streamRef.current = stream;
       setCameraActive(true);
+      sensorStreamerRef.current.initAudioMonitor();
     } catch (err: any) {
       console.error('Error starting camera stream:', err);
       setError(err?.message || 'Could not access camera device');
@@ -42,6 +57,7 @@ export function useCameraStream() {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    sensorStreamerRef.current.stopAudioMonitor();
     setCameraActive(false);
     setAutoObserve(false);
   }, []);
@@ -60,6 +76,31 @@ export function useCameraStream() {
       attachStreamToVideo();
     }
   }, [cameraActive, attachStreamToVideo]);
+
+  // Periodic sensor loop for energy analysis & spatial bounding box calculation
+  useEffect(() => {
+    if (!cameraActive) return;
+
+    const interval = setInterval(() => {
+      const video = videoRef.current;
+      const canvas = canvasRef.current || document.createElement('canvas');
+
+      let motion = 0;
+      if (video && video.readyState >= 2) {
+        motion = sensorStreamerRef.current.analyzeFrameMotion(canvas, video);
+      }
+
+      const audio = sensorStreamerRef.current.getAudioEnergy();
+      const state = sensorStreamerRef.current.getAdaptiveInterval(motion, audio);
+      setSensorState(state);
+
+      if (showOverlays) {
+        setBoundingOverlays(sensorStreamerRef.current.getBoundingOverlays());
+      }
+    }, 500);
+
+    return () => clearInterval(interval);
+  }, [cameraActive, showOverlays]);
 
   // Function to capture the current frame as base64 JPEG
   const captureFrame = useCallback((): { mimeType: string; data: string } | null => {
@@ -86,7 +127,6 @@ export function useCameraStream() {
     if (video && video.readyState >= 2) {
       ctx.drawImage(video, 0, 0, width, height);
     } else if (streamRef.current) {
-      // Fallback: try capturing directly using ImageCapture API if available
       try {
         const track = streamRef.current.getVideoTracks()[0];
         if (track && 'ImageCapture' in window) {
@@ -116,7 +156,12 @@ export function useCameraStream() {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
       }
+      sensorStreamerRef.current.stopAudioMonitor();
     };
+  }, []);
+
+  const setGatingMode = useCallback((mode: 'ADAPTIVE' | 'ALWAYS_ON' | 'PAUSED') => {
+    sensorStreamerRef.current.setGatingMode(mode);
   }, []);
 
   return {
@@ -131,5 +176,12 @@ export function useCameraStream() {
     stopCamera,
     captureFrame,
     attachStreamToVideo,
+    // Sensor Streamer & Overlays
+    showOverlays,
+    setShowOverlays,
+    boundingOverlays,
+    sensorState,
+    setGatingMode,
   };
 }
+

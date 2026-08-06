@@ -6,17 +6,22 @@ import { MerkleDagInspector } from './components/MerkleDagInspector.js';
 import { EpistemicInspector } from './components/EpistemicInspector.js';
 import { GovernancePanel } from './components/GovernancePanel.js';
 import { MemoryVaultInspector } from './components/MemoryVaultInspector.js';
+import { AutonomousAgentPanel } from './components/AutonomousAgentPanel.js';
 import { ContinuousSensoryPanel } from './components/ContinuousSensoryPanel.js';
+import { PolicyGovernorModal, ProposedTierAction } from './components/PolicyGovernorModal.js';
 import { BurnLogEntry, CommitReceipt, MerkleNode, PostureLevel, QuarantinedBranch, VersaExecutionResult } from './types.js';
 import { useCameraStream } from './hooks/useCameraStream.js';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory'>('chat');
+  const [activeTab, setActiveTab] = useState<'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory' | 'autonomous'>('chat');
   const [posture, setPosture] = useState<PostureLevel>(PostureLevel.NORMAL);
   const [activeKid, setActiveKid] = useState<string>('kid-2026-q3-001');
   const [ledgerNodes, setLedgerNodes] = useState<MerkleNode[]>([]);
   const [executionHistory, setExecutionHistory] = useState<VersaExecutionResult[]>([]);
   const [isExecuting, setIsExecuting] = useState(false);
+
+  // Policy Governor Intercept State
+  const [pendingTierAction, setPendingTierAction] = useState<ProposedTierAction | null>(null);
 
   const cameraStream = useCameraStream();
 
@@ -69,6 +74,37 @@ export default function App() {
     fetchLedger();
     fetchGovernance();
   }, []);
+
+  const handleProposeTierAction = (action: ProposedTierAction) => {
+    setPendingTierAction(action);
+  };
+
+  const handleApproveTierAction = async (action: ProposedTierAction) => {
+    setPendingTierAction(null);
+    if (action.toolName === 'posture.set') {
+      await handleUpdatePosture(action.params.level);
+    } else if (action.toolName === 'kms.rotate') {
+      await handleRotateKmsKey();
+    } else if (action.toolName === 'database.reset') {
+      // Execute purge or reset call
+      await fetchGovernance();
+    }
+  };
+
+  const handleRejectTierAction = async (action: ProposedTierAction, reason: string) => {
+    setPendingTierAction(null);
+    // Log to Burn Log
+    setBurnLog((prev) => [
+      {
+        id: `burn-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        reason: `Vetoed Tier ${action.tier} Action: ${action.toolName}`,
+        failedPath: action.targetSystem,
+        mitigationConstraint: reason,
+      },
+      ...prev,
+    ]);
+  };
 
   const handleExecutePrompt = async (
     promptText: string,
@@ -211,9 +247,44 @@ export default function App() {
         {activeTab === 'governance' && (
           <GovernancePanel
             posture={posture}
-            onUpdatePosture={handleUpdatePosture}
-            onRotateKmsKey={handleRotateKmsKey}
+            onUpdatePosture={(level) => {
+              if (level === PostureLevel.STONEWALL) {
+                // Intercept as Tier 3 Critical Action
+                handleProposeTierAction({
+                  id: `action-${Date.now()}`,
+                  toolName: 'posture.set',
+                  tier: 3,
+                  targetSystem: 'DeterministicPolicyGovernor',
+                  params: { level: PostureLevel.STONEWALL },
+                  impactAnalysis: 'Engages STONEWALL lockdown. Blocks all durable state mutations and restricts AI execution parameters.',
+                  postureContext: posture,
+                });
+              } else {
+                // Tier 2 Action
+                handleProposeTierAction({
+                  id: `action-${Date.now()}`,
+                  toolName: 'posture.set',
+                  tier: 2,
+                  targetSystem: 'DeterministicPolicyGovernor',
+                  params: { level },
+                  impactAnalysis: `Modifies active system threat posture to ${level}. Updates verification rigor and execution limits.`,
+                  postureContext: posture,
+                });
+              }
+            }}
+            onRotateKmsKey={() => {
+              handleProposeTierAction({
+                id: `action-${Date.now()}`,
+                toolName: 'kms.rotate',
+                tier: 2,
+                targetSystem: 'KMSSecretEngine',
+                params: { operation: 'ROTATE_ACTIVE_KEY' },
+                impactAnalysis: 'Rotates active signing Key Identifier (KID) while preserving Merkle DAG verification back-compatibility.',
+                postureContext: posture,
+              });
+            }}
             onRunEvaluation={handleRunEvaluation}
+            onProposeTierAction={handleProposeTierAction}
             burnLog={burnLog}
             quarantine={quarantine}
             commitReceipts={commitReceipts}
@@ -221,7 +292,28 @@ export default function App() {
         )}
 
         {activeTab === 'memory' && <MemoryVaultInspector executionHistory={executionHistory} />}
+
+        {activeTab === 'autonomous' && (
+          <AutonomousAgentPanel
+            onExecutePrompt={async (prompt) => {
+              await handleExecutePrompt(prompt);
+            }}
+            isExecuting={isExecuting}
+            recentTools={lastExecution?.toolInvocations}
+            latestProof={lastExecution?.deepReasoningProof}
+            activeGoal={lastExecution?.activeLongHorizonGoal}
+          />
+        )}
       </main>
+
+      {/* TIERED POLICY GOVERNOR MODAL */}
+      <PolicyGovernorModal
+        action={pendingTierAction}
+        onApprove={handleApproveTierAction}
+        onReject={handleRejectTierAction}
+        onClose={() => setPendingTierAction(null)}
+      />
     </div>
   );
 }
+

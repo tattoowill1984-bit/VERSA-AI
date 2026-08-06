@@ -1,10 +1,10 @@
 import React from 'react';
-import { Cpu, Shield, GitBranch, AlertTriangle, PlayCircle, Lock, RefreshCw, Layers, Database } from 'lucide-react';
+import { Cpu, Shield, GitBranch, AlertTriangle, PlayCircle, Lock, RefreshCw, Layers, Database, Workflow } from 'lucide-react';
 import { PostureLevel } from '../types.js';
 
 interface HeaderProps {
-  activeTab: 'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory';
-  setActiveTab: (tab: 'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory') => void;
+  activeTab: 'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory' | 'autonomous';
+  setActiveTab: (tab: 'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory' | 'autonomous') => void;
   posture: PostureLevel;
   activeKid: string;
   ledgerLength: number;
@@ -147,6 +147,17 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Database className="w-3.5 h-3.5" />
               <span>Memory Vault</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('autonomous')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all ${
+                activeTab === 'autonomous'
+                  ? 'bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              <Workflow className="w-3.5 h-3.5" />
+              <span>Autonomous Fabric</span>
             </button>
 
           </div>

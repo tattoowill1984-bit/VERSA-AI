@@ -4,6 +4,8 @@ import { createServer as createViteServer } from 'vite';
 import { PostureLevel } from './src/types.js';
 import { SubstrateEvaluationHarness } from './src/server/evaluator.js';
 import { SYSTEM_VERSA_ENGINE } from './src/server/versaEngine.js';
+import { SYSTEM_TOOL_REGISTRY } from './src/server/autonomousTools.js';
+import { SYSTEM_LONG_HORIZON_PLANNER } from './src/server/longHorizonPlanner.js';
 
 async function startServer() {
   const app = express();
@@ -73,6 +75,46 @@ async function startServer() {
     } catch (err: any) {
       res.status(500).json({ error: 'Telemetry retrieval error', details: String(err) });
     }
+  });
+
+  // Execute Autonomous Tool directly
+  app.post('/api/versa/tools/execute', async (req, res) => {
+    try {
+      const { toolName, args } = req.body;
+      if (!toolName) {
+        res.status(400).json({ error: 'toolName is required' });
+        return;
+      }
+      const toolResult = await SYSTEM_TOOL_REGISTRY.executeTool(toolName, args || {});
+      res.json(toolResult);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Tool execution error', details: String(err) });
+    }
+  });
+
+  // Get Autonomous Tool Execution History
+  app.get('/api/versa/tools/history', (req, res) => {
+    res.json({ history: SYSTEM_TOOL_REGISTRY.getToolHistory() });
+  });
+
+  // Get Active Long Horizon Goals
+  app.get('/api/versa/planner/goals', (req, res) => {
+    res.json({ goals: SYSTEM_LONG_HORIZON_PLANNER.getActiveGoals() });
+  });
+
+  // Advance Long Horizon Goal step
+  app.post('/api/versa/planner/advance', (req, res) => {
+    const { goalId } = req.body;
+    if (!goalId) {
+      res.status(400).json({ error: 'goalId is required' });
+      return;
+    }
+    const updated = SYSTEM_LONG_HORIZON_PLANNER.advanceGoal(goalId);
+    if (!updated) {
+      res.status(404).json({ error: 'Goal not found or not active' });
+      return;
+    }
+    res.json({ success: true, goal: updated });
   });
 
   // Get Anamnesis Memory Vault Facts

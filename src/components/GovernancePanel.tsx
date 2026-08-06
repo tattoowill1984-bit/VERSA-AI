@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Shield, Key, Flame, Lock, Play, RefreshCw, CheckCircle2, AlertTriangle, FileText, Cpu, AlertCircle } from 'lucide-react';
+import { Shield, Key, Flame, Lock, Play, RefreshCw, CheckCircle2, AlertTriangle, FileText, Cpu, AlertCircle, ShieldAlert, Terminal } from 'lucide-react';
 import { BurnLogEntry, CommitReceipt, PostureLevel, QuarantinedBranch } from '../types.js';
+import { ProposedTierAction } from './PolicyGovernorModal.js';
 
 interface GovernancePanelProps {
   posture: PostureLevel;
-  onUpdatePosture: (level: PostureLevel) => Promise<void>;
-  onRotateKmsKey: () => Promise<void>;
+  onUpdatePosture: (level: PostureLevel) => void;
+  onRotateKmsKey: () => void;
   onRunEvaluation: () => Promise<any>;
+  onProposeTierAction?: (action: ProposedTierAction) => void;
   burnLog: BurnLogEntry[];
   quarantine: QuarantinedBranch[];
   commitReceipts: CommitReceipt[];
@@ -17,6 +19,7 @@ export const GovernancePanel: React.FC<GovernancePanelProps> = ({
   onUpdatePosture,
   onRotateKmsKey,
   onRunEvaluation,
+  onProposeTierAction,
   burnLog,
   quarantine,
   commitReceipts,
@@ -212,6 +215,81 @@ export const GovernancePanel: React.FC<GovernancePanelProps> = ({
           <p className="text-xs text-slate-400">
             Rotates HMAC SHA-256 active signing secrets without invalidating historical Merkle DAG signatures.
           </p>
+        </div>
+      </div>
+
+      {/* Tiered Tool Execution Policy Governor Intercept Test Suite */}
+      <div className="bg-slate-900 p-6 rounded-2xl border border-slate-800 space-y-4 font-mono">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-5 h-5 text-amber-400" />
+            <div>
+              <h3 className="text-sm font-bold text-slate-100">
+                Tiered Policy Governor Action Modals
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                Test actionable confirmation modals for Tier 2 and Tier 3 system-level actions proposed by Versa.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Tier 2 Test Trigger */}
+          <div className="p-4 rounded-xl bg-slate-950 border border-amber-500/30 space-y-2">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              TIER 2 ELEVATED ACTION
+            </span>
+            <h4 className="text-xs font-bold text-slate-200">System State Parameter Mutation</h4>
+            <p className="text-[11px] text-slate-400">
+              Proposes modifying long-term system memory parameters or posture levels.
+            </p>
+            <button
+              onClick={() =>
+                onProposeTierAction?.({
+                  id: `action-${Date.now()}`,
+                  toolName: 'memory.update_weights',
+                  tier: 2,
+                  targetSystem: 'MemoryVaultEngine',
+                  params: { decayFactor: 0.85, confidenceFloor: 0.70 },
+                  impactAnalysis:
+                    'Re-evaluates confidence weights across all episodic facts. Requires confirmation before mutating persistent state.',
+                  postureContext: posture,
+                })
+              }
+              className="w-full py-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold transition-all flex items-center justify-center gap-2"
+            >
+              <Terminal className="w-3.5 h-3.5" /> Trigger Tier 2 Intercept Modal
+            </button>
+          </div>
+
+          {/* Tier 3 Test Trigger */}
+          <div className="p-4 rounded-xl bg-slate-950 border border-rose-500/30 space-y-2">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+              TIER 3 CRITICAL ACTION
+            </span>
+            <h4 className="text-xs font-bold text-slate-200">Critical Substrate Purge / Reset</h4>
+            <p className="text-[11px] text-slate-400">
+              Proposes high-impact operations like database resets or emergency lockdowns.
+            </p>
+            <button
+              onClick={() =>
+                onProposeTierAction?.({
+                  id: `action-${Date.now()}`,
+                  toolName: 'database.reset',
+                  tier: 3,
+                  targetSystem: 'AnamnesisPersistentStore',
+                  params: { scope: 'FULL_CACHE_AND_BURNOUT_LOGS', confirmToken: 'RESET_2026' },
+                  impactAnalysis:
+                    'HIGH RISK: Purges cached execution results and resets active KMS sessions. High-impact action under governor rules.',
+                  postureContext: posture,
+                })
+              }
+              className="w-full py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-bold transition-all flex items-center justify-center gap-2"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" /> Trigger Tier 3 Intercept Modal
+            </button>
+          </div>
         </div>
       </div>
 
