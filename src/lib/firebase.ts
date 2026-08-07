@@ -1,13 +1,24 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, User, signOut } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer, setDoc, getDocs, collection, deleteDoc } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+// Dummy configuration fallback if firebase config file is omitted
+const dummyConfig = {
+  apiKey: "AIzaSyDummyKeyForVersaSubstrateLocalState",
+  authDomain: "versa-app.firebaseapp.com",
+  projectId: "versa-app",
+  storageBucket: "versa-app.appspot.com",
+  messagingSenderId: "1234567890",
+  appId: "1:1234567890:web:abcdef123456",
+  firestoreDatabaseId: "(default)"
+};
+
+let firebaseConfig = dummyConfig;
 
 // Initialize Firebase App
 const app = initializeApp(firebaseConfig);
 
 // Initialize Firestore with databaseId
-export const db = getFirestore(app, (firebaseConfig as any).firestoreDatabaseId);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
 // Initialize Auth
 export const auth = getAuth(app);

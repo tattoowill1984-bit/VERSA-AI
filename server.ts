@@ -8,6 +8,7 @@ import { SYSTEM_TOOL_REGISTRY } from './src/server/autonomousTools.js';
 import { SYSTEM_LONG_HORIZON_PLANNER } from './src/server/longHorizonPlanner.js';
 import { SYSTEM_WORLD_MODEL } from './src/server/worldModelPredictionEngine.js';
 import { SYSTEM_TENSOR_STATE } from './src/server/worldModelTensorState.js';
+import { SYSTEM_TEMPORAL_EVIDENCE_ENGINE } from './src/server/temporalEvidenceEngine.js';
 
 async function startServer() {
   const app = express();
@@ -162,6 +163,73 @@ async function startServer() {
       res.json({ success: true, receipt });
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to execute Model Revision pass', details: String(err) });
+    }
+  });
+
+  // --- TEMPORAL EVIDENCE INTEGRATION ENDPOINTS ---
+
+  // Get Temporal Evidence Summary & Window State
+  app.get('/api/versa/temporal-evidence', (req, res) => {
+    try {
+      const summary = SYSTEM_TEMPORAL_EVIDENCE_ENGINE.getTemporalSummary();
+      res.json(summary);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to retrieve Temporal Evidence summary', details: String(err) });
+    }
+  });
+
+  // Ingest Provisional Observation into Temporal Evidence Window
+  app.post('/api/versa/temporal-evidence/ingest', (req, res) => {
+    try {
+      const { modality, source, raw_reference, preliminary_interpretation, window_id, predecessor_ids } = req.body;
+      if (!preliminary_interpretation) {
+        res.status(400).json({ error: 'preliminary_interpretation is required.' });
+        return;
+      }
+      const obs = SYSTEM_TEMPORAL_EVIDENCE_ENGINE.ingestObservation({
+        modality: modality || 'camera',
+        source: source || 'continuous_sensor_stream',
+        raw_reference: raw_reference || { ingested_at: Date.now() },
+        preliminary_interpretation,
+        window_id,
+        predecessor_ids,
+      });
+      res.json({ success: true, observation: obs });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to ingest provisional observation', details: String(err) });
+    }
+  });
+
+  // Trigger Postdiction Evaluation on Temporal Evidence Window
+  app.post('/api/versa/temporal-evidence/postdiction', (req, res) => {
+    try {
+      const { window_id } = req.body;
+      if (!window_id) {
+        res.status(400).json({ error: 'window_id is required.' });
+        return;
+      }
+      const posture = SYSTEM_VERSA_ENGINE.getGovernor().getPosture();
+      const result = SYSTEM_TEMPORAL_EVIDENCE_ENGINE.evaluatePostdictionRevision(window_id, {
+        overridePosture: posture,
+      });
+      res.json({ success: true, result });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to evaluate postdiction revision', details: String(err) });
+    }
+  });
+
+  // Commit Temporal Evidence Window to Durable State
+  app.post('/api/versa/temporal-evidence/commit', (req, res) => {
+    try {
+      const { window_id } = req.body;
+      if (!window_id) {
+        res.status(400).json({ error: 'window_id is required.' });
+        return;
+      }
+      const result = SYSTEM_TEMPORAL_EVIDENCE_ENGINE.commitTemporalWindow(window_id);
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to commit temporal window', details: String(err) });
     }
   });
 

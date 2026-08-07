@@ -16,6 +16,7 @@ import {
   Eye,
   Sliders,
   Sparkles,
+  ShieldAlert,
 } from 'lucide-react';
 
 interface EpistemicVector {
@@ -138,7 +139,15 @@ export const WorldModelInspector: React.FC = () => {
   const [data, setData] = useState<WorldModelSummary | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedTimescale, setSelectedTimescale] = useState<'ALL' | 'FAST' | 'MEDIUM' | 'SLOW'>('ALL');
-  const [activeTab, setActiveTab] = useState<'TENSORS' | 'MODEL_REVISION' | 'TIMESCALES' | 'ACTIVE_LEARNING' | 'PREDICTION_CYCLE'>('TENSORS');
+  const [activeTab, setActiveTab] = useState<'TEMPORAL_EVIDENCE' | 'TENSORS' | 'MODEL_REVISION' | 'TIMESCALES' | 'ACTIVE_LEARNING' | 'PREDICTION_CYCLE'>('TEMPORAL_EVIDENCE');
+
+  // Temporal Evidence state
+  const [temporalSummary, setTemporalSummary] = useState<any>(null);
+  const [obs1, setObs1] = useState<string>('Detected arm movement near desk edge.');
+  const [obs2, setObs2] = useState<string>('Hand moves below visual field.');
+  const [obs3, setObs3] = useState<string>('Object appears in hand.');
+  const [simulatingPostdiction, setSimulatingPostdiction] = useState<boolean>(false);
+  const [postdictionResult, setPostdictionResult] = useState<any>(null);
 
   // Interactive Model Revision Trigger state
   const [testPrompt, setTestPrompt] = useState<string>('Verify prediction error and execute explicit model revision pass.');
@@ -149,15 +158,84 @@ export const WorldModelInspector: React.FC = () => {
   const fetchWorldModel = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/versa/world-model');
-      if (res.ok) {
-        const json = await res.json();
+      const [wmRes, tempRes] = await Promise.all([
+        fetch('/api/versa/world-model'),
+        fetch('/api/versa/temporal-evidence'),
+      ]);
+      if (wmRes.ok) {
+        const json = await wmRes.json();
         setData(json);
       }
+      if (tempRes.ok) {
+        const tempJson = await tempRes.json();
+        setTemporalSummary(tempJson);
+      }
     } catch (err) {
-      console.error('Failed to fetch world model:', err);
+      console.error('Failed to fetch world model or temporal evidence:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSimulatePostdictionSequence = async () => {
+    try {
+      setSimulatingPostdiction(true);
+      const winId = `win-sim-${Date.now()}`;
+
+      // Ingest 3 sequential observations
+      const res1 = await fetch('/api/versa/temporal-evidence/ingest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modality: 'camera',
+          source: 'sim_optical_cam',
+          preliminary_interpretation: obs1,
+          window_id: winId,
+        }),
+      });
+      const data1 = await res1.json();
+
+      const res2 = await fetch('/api/versa/temporal-evidence/ingest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modality: 'camera',
+          source: 'sim_optical_cam',
+          preliminary_interpretation: obs2,
+          window_id: winId,
+          predecessor_ids: data1.observation ? [data1.observation.observation_id] : [],
+        }),
+      });
+      const data2 = await res2.json();
+
+      await fetch('/api/versa/temporal-evidence/ingest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modality: 'camera',
+          source: 'sim_optical_cam',
+          preliminary_interpretation: obs3,
+          window_id: winId,
+          predecessor_ids: data2.observation ? [data2.observation.observation_id] : [],
+        }),
+      });
+
+      // Trigger postdiction evaluation
+      const postRes = await fetch('/api/versa/temporal-evidence/postdiction', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ window_id: winId }),
+      });
+
+      if (postRes.ok) {
+        const postData = await postRes.json();
+        setPostdictionResult(postData.result);
+        await fetchWorldModel();
+      }
+    } catch (err) {
+      console.error('Failed to simulate postdiction sequence:', err);
+    } finally {
+      setSimulatingPostdiction(false);
     }
   };
 
@@ -275,10 +353,22 @@ export const WorldModelInspector: React.FC = () => {
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex border-b border-slate-800 gap-2">
+      <div className="flex border-b border-slate-800 gap-2 overflow-x-auto">
+        <button
+          onClick={() => setActiveTab('TEMPORAL_EVIDENCE')}
+          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+            activeTab === 'TEMPORAL_EVIDENCE'
+              ? 'border-indigo-500 text-indigo-400 bg-indigo-500/10 rounded-t-lg'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Clock className="w-4 h-4 text-cyan-400" />
+          Temporal Evidence & Postdiction
+        </button>
+
         <button
           onClick={() => setActiveTab('TENSORS')}
-          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-all flex items-center gap-2 ${
+          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'TENSORS'
               ? 'border-indigo-500 text-indigo-400 bg-indigo-500/10 rounded-t-lg'
               : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -336,6 +426,168 @@ export const WorldModelInspector: React.FC = () => {
           Active Learning Inquiries ({data?.activeInquiries.length || 0})
         </button>
       </div>
+
+      {/* TAB 0: TEMPORAL EVIDENCE & POSTDICTION */}
+      {activeTab === 'TEMPORAL_EVIDENCE' && (
+        <div className="space-y-6">
+          {/* Axiom 5 Header Banner */}
+          <div className="p-6 bg-slate-900/90 rounded-2xl border border-cyan-500/40 space-y-3 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Clock className="w-6 h-6 text-cyan-400" />
+                <h3 className="text-lg font-bold text-white">Temporal Evidence Integration & Postdiction Substrate</h3>
+              </div>
+              <span className="px-3 py-1 bg-cyan-500/20 text-cyan-300 text-xs font-mono font-bold rounded-lg border border-cyan-500/40 flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 text-cyan-400" />
+                AXIOM 5: Provisional Interpretation ≠ Committed Belief
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Sensory observations enter in a <span className="text-cyan-300 font-mono font-bold">PROVISIONAL</span> state. Subsequent multimodal evidence in an open temporal window triggers postdiction-inspired interpretation maturation—<span className="text-amber-300 font-bold">without ever overwriting or altering original raw observations</span>.
+            </p>
+
+            {/* Metric counters */}
+            {temporalSummary && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 font-mono text-xs">
+                <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                  <div className="text-slate-400 text-[10px] uppercase">Total Observations</div>
+                  <div className="text-lg font-bold text-white">{temporalSummary.counts?.totalObservations || 0}</div>
+                </div>
+                <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                  <div className="text-slate-400 text-[10px] uppercase">Provisional Observations</div>
+                  <div className="text-lg font-bold text-cyan-400">{temporalSummary.counts?.provisionalObservations || 0}</div>
+                </div>
+                <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                  <div className="text-slate-400 text-[10px] uppercase">Revised Interpretations</div>
+                  <div className="text-lg font-bold text-amber-400">{temporalSummary.counts?.revisedObservations || 0}</div>
+                </div>
+                <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                  <div className="text-slate-400 text-[10px] uppercase">Committed Windows</div>
+                  <div className="text-lg font-bold text-emerald-400">{temporalSummary.counts?.committedWindows || 0}</div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Interactive Postdiction Simulation Engine */}
+          <div className="p-6 bg-slate-900/90 rounded-2xl border border-indigo-500/30 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-amber-400" />
+                <h3 className="text-base font-bold text-white">Interactive Postdiction Sequence Simulator</h3>
+              </div>
+              <span className="text-xs font-mono text-indigo-300">Observation Sequence (t1 → t2 → t3)</span>
+            </div>
+            <p className="text-xs text-slate-400">
+              Test how later evidence in a temporal sequence ($t_2, t_3$) postdictively refines the interpretation of an earlier sensory observation ($t_1$), while preserving $t_1$'s original sensory description in immutable lineage logs.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-xs">
+              <div>
+                <label className="block text-[11px] font-bold text-cyan-400 uppercase mb-1">t1: Observation A (Provisional)</label>
+                <input
+                  type="text"
+                  value={obs1}
+                  onChange={(e) => setObs1(e.target.value)}
+                  className="w-full bg-slate-950 text-slate-100 p-2.5 rounded-xl border border-slate-800 focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-indigo-400 uppercase mb-1">t2: Observation B (Predecessor)</label>
+                <input
+                  type="text"
+                  value={obs2}
+                  onChange={(e) => setObs2(e.target.value)}
+                  className="w-full bg-slate-950 text-slate-100 p-2.5 rounded-xl border border-slate-800 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-amber-400 uppercase mb-1">t3: Observation C (Evidence)</label>
+                <input
+                  type="text"
+                  value={obs3}
+                  onChange={(e) => setObs3(e.target.value)}
+                  className="w-full bg-slate-950 text-slate-100 p-2.5 rounded-xl border border-slate-800 focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                onClick={handleSimulatePostdictionSequence}
+                disabled={simulatingPostdiction}
+                className="px-5 py-2.5 bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all flex items-center gap-2 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${simulatingPostdiction ? 'animate-spin' : ''}`} />
+                {simulatingPostdiction ? 'Integrating Temporal Evidence...' : 'Execute Postdiction Integration'}
+              </button>
+            </div>
+
+            {/* Postdiction Execution Receipt */}
+            {postdictionResult && (
+              <div className="p-4 bg-slate-950 rounded-xl border border-emerald-500/40 text-xs font-mono space-y-3 mt-4">
+                <div className="flex items-center justify-between text-emerald-400 font-bold">
+                  <span>Postdiction Execution Receipt [{postdictionResult.window_id}]</span>
+                  <span className="text-cyan-300">Classification: {postdictionResult.classification}</span>
+                </div>
+                <div className="text-slate-300">{postdictionResult.status}</div>
+
+                {postdictionResult.lineages && postdictionResult.lineages.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-slate-800">
+                    <div className="text-amber-400 font-bold uppercase text-[10px]">Postdictive Revision Lineage Audit:</div>
+                    {postdictionResult.lineages.map((lin: any, idx: number) => (
+                      <div key={idx} className="p-3 bg-slate-900/90 rounded-lg border border-slate-800 space-y-1">
+                        <div className="flex justify-between text-slate-400 text-[10px]">
+                          <span>Obs ID: {lin.observation_id}</span>
+                          <span className="text-cyan-400 font-bold">Merkle DAG: {lin.merkle_hash?.slice(0, 12)}...</span>
+                        </div>
+                        <div className="text-red-300/80 line-through">Original Sensory Record (Immutable): "{lin.original_observation}"</div>
+                        <div className="text-emerald-300 font-bold">Revised Interpretation: "{lin.revised_interpretation}"</div>
+                        <div className="text-slate-400 text-[11px]">Reason: {lin.reason_for_revision}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Active Temporal Windows */}
+          <div className="p-6 bg-slate-900/90 rounded-2xl border border-slate-800 space-y-4">
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Layers className="w-5 h-5 text-cyan-400" />
+              Active Temporal Evidence Windows ({temporalSummary?.windows?.length || 0})
+            </h3>
+
+            {temporalSummary?.windows && temporalSummary.windows.length > 0 ? (
+              <div className="space-y-3">
+                {temporalSummary.windows.map((win: any) => (
+                  <div key={win.window_id} className="p-4 bg-slate-950 rounded-xl border border-slate-800 text-xs font-mono space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-cyan-400 font-bold">{win.window_id}</span>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        win.state === 'COMMITTED' ? 'bg-emerald-500/20 text-emerald-300' :
+                        win.state === 'REVISED' ? 'bg-amber-500/20 text-amber-300' :
+                        win.state === 'INTEGRATING' ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-800 text-slate-400'
+                      }`}>
+                        {win.state}
+                      </span>
+                    </div>
+                    <div className="text-slate-300">{win.synthesis_interpretation}</div>
+                    <div className="text-[10px] text-slate-500">
+                      Observations bound: {win.observation_ids?.length || 0} • Timeout: {win.timeout_ms}ms
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-6 bg-slate-950 text-center text-slate-400 text-xs rounded-xl">
+                No active temporal windows. Ingest observations or run the simulator above.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* TAB 1: TENSORS */}
       {activeTab === 'TENSORS' && (
