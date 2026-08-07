@@ -7,6 +7,7 @@ import { SYSTEM_VERSA_ENGINE } from './src/server/versaEngine.js';
 import { SYSTEM_TOOL_REGISTRY } from './src/server/autonomousTools.js';
 import { SYSTEM_LONG_HORIZON_PLANNER } from './src/server/longHorizonPlanner.js';
 import { SYSTEM_WORLD_MODEL } from './src/server/worldModelPredictionEngine.js';
+import { SYSTEM_TENSOR_STATE } from './src/server/worldModelTensorState.js';
 
 async function startServer() {
   const app = express();
@@ -128,9 +129,39 @@ async function startServer() {
   app.get('/api/versa/world-model', (req, res) => {
     try {
       const summary = SYSTEM_WORLD_MODEL.getWorldModelSummary();
-      res.json(summary);
+      const tensorSummary = SYSTEM_TENSOR_STATE.getTensorStateSummary();
+      res.json({ ...summary, tensorState: tensorSummary });
     } catch (err: any) {
       res.status(500).json({ error: 'Failed to retrieve World Model summary', details: String(err) });
+    }
+  });
+
+  // Dedicated World Model Tensor Structure endpoint
+  app.get('/api/versa/world-model/tensors', (req, res) => {
+    try {
+      const tensorSummary = SYSTEM_TENSOR_STATE.getTensorStateSummary();
+      res.json(tensorSummary);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to retrieve World Model Tensor State', details: String(err) });
+    }
+  });
+
+  // Perform explicit Model Revision pass based on prediction error
+  app.post('/api/versa/world-model/revision', (req, res) => {
+    try {
+      const { inputPrompt, outputText, passType } = req.body;
+      if (!inputPrompt) {
+        res.status(400).json({ error: 'inputPrompt is required for model revision.' });
+        return;
+      }
+      const receipt = SYSTEM_TENSOR_STATE.performModelRevision(inputPrompt, {
+        passId: `pass-manual-${Date.now()}`,
+        passType: passType || 'MANUAL_REASONING_REVISION_PASS',
+        outputText: outputText || 'Manual execution pass evaluated against prior predictions.',
+      });
+      res.json({ success: true, receipt });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to execute Model Revision pass', details: String(err) });
     }
   });
 

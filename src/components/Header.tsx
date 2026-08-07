@@ -39,20 +39,25 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center justify-between h-16">
           {/* Logo & Title */}
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-              <Cpu className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-xl overflow-hidden border border-indigo-500/40 shadow-lg shadow-indigo-500/20 bg-slate-900 shrink-0">
+              <img
+                src="/src/assets/images/versa_sentinel_logo_1786119279531.jpg"
+                alt="VERSA AI Sentinel emblem"
+                className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
+              />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-slate-100 via-slate-200 to-slate-400">
-                  VERSA AI
+                <h1 className="text-lg font-bold tracking-tight text-white flex items-center gap-1.5">
+                  VERSA AI <span className="text-indigo-400 font-extrabold">SENTINEL</span>
                 </h1>
-                <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-slate-800 text-cyan-400 border border-slate-700">
+                <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
                   Substrate v2.0
                 </span>
               </div>
               <p className="text-xs text-slate-400 font-mono hidden sm:block">
-                Anamnesis Sentinel • Merkle DAG Lineage
+                Remember Without Obeying • Observe • Evaluate • Protect • Guide
               </p>
             </div>
           </div>

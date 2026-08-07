@@ -18,6 +18,14 @@ import {
   Sparkles,
 } from 'lucide-react';
 
+interface EpistemicVector {
+  kappaConfidence: number;
+  alphaAuthority: number;
+  sigmaStability: number;
+  upsilonVolatility: number;
+  cContradiction: number;
+}
+
 interface EntityVector {
   id: string;
   name: string;
@@ -26,6 +34,7 @@ interface EntityVector {
   timescale: 'FAST' | 'MEDIUM' | 'SLOW';
   persistentIdentity: string;
   confidence: number;
+  epistemicState?: EpistemicVector;
   lastUpdated: number;
 }
 
@@ -48,6 +57,67 @@ interface TemporalTrajectory {
   confidence: number;
 }
 
+interface TensorStateSummary {
+  entityTensor: {
+    nodes: EntityVector[];
+    count: number;
+    byTimescale: { fast: number; medium: number; slow: number };
+  };
+  relationshipTensor: {
+    edges: RelationshipVector[];
+    count: number;
+  };
+  temporalTensor: {
+    trajectories: {
+      entityId: string;
+      entityName: string;
+      pastState: string;
+      currentState: string;
+      predictedFutureState: string;
+      velocityVector: number[];
+      horizonTimestamp: number;
+      decayRate: number;
+    }[];
+    count: number;
+  };
+  uncertaintyTensor: {
+    metrics: {
+      targetId: string;
+      targetType: string;
+      kappaConfidence: number;
+      evidenceStrength: number;
+      entropy: number;
+      historicalErrorDelta: number[];
+      volatility: number;
+      contradiction: number;
+    }[];
+    count: number;
+  };
+  modelRevision: {
+    recentRevisions: {
+      revisionId: string;
+      reasoningPassId: string;
+      passType: string;
+      priorPrediction: string;
+      observedOutput: string;
+      predictionErrorDelta: number;
+      tensorChanges: {
+        entitiesModified: number;
+        relationshipsModified: number;
+        trajectoriesUpdated: number;
+        uncertaintyAdjusted: number;
+      };
+      revisedTimescales: string[];
+      activeInquiryTriggered?: string;
+      timestamp: number;
+    }[];
+    totalRevisionsPerformed: number;
+    averagePredictionError: number;
+    calibrationScore: number;
+    activeInquiries: string[];
+  };
+}
+
 interface WorldModelSummary {
   entities: EntityVector[];
   relationships: RelationshipVector[];
@@ -61,13 +131,20 @@ interface WorldModelSummary {
   calibrationScore: number;
   activeInquiries: string[];
   totalPredictionsEvaluated: number;
+  tensorState?: TensorStateSummary;
 }
 
 export const WorldModelInspector: React.FC = () => {
   const [data, setData] = useState<WorldModelSummary | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedTimescale, setSelectedTimescale] = useState<'ALL' | 'FAST' | 'MEDIUM' | 'SLOW'>('ALL');
-  const [activeTab, setActiveTab] = useState<'TENSORS' | 'TIMESCALES' | 'ACTIVE_LEARNING' | 'PREDICTION_CYCLE'>('TENSORS');
+  const [activeTab, setActiveTab] = useState<'TENSORS' | 'MODEL_REVISION' | 'TIMESCALES' | 'ACTIVE_LEARNING' | 'PREDICTION_CYCLE'>('TENSORS');
+
+  // Interactive Model Revision Trigger state
+  const [testPrompt, setTestPrompt] = useState<string>('Verify prediction error and execute explicit model revision pass.');
+  const [testOutput, setTestOutput] = useState<string>('Observed AI reasoning pass output with updated epistemic invariants.');
+  const [revising, setRevising] = useState<boolean>(false);
+  const [lastRevisionReceipt, setLastRevisionReceipt] = useState<any>(null);
 
   const fetchWorldModel = async () => {
     try {
@@ -81,6 +158,31 @@ export const WorldModelInspector: React.FC = () => {
       console.error('Failed to fetch world model:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTriggerRevisionPass = async () => {
+    if (!testPrompt.trim()) return;
+    try {
+      setRevising(true);
+      const res = await fetch('/api/versa/world-model/revision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          inputPrompt: testPrompt,
+          outputText: testOutput,
+          passType: 'INTERACTIVE_UI_REVISION_PASS',
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setLastRevisionReceipt(json.receipt);
+        await fetchWorldModel();
+      }
+    } catch (err) {
+      console.error('Failed to execute model revision pass:', err);
+    } finally {
+      setRevising(false);
     }
   };
 
@@ -183,7 +285,19 @@ export const WorldModelInspector: React.FC = () => {
           }`}
         >
           <Layers className="w-4 h-4" />
-          Entity & Relation Tensors
+          World Model Tensors (4 Structural Tensors)
+        </button>
+
+        <button
+          onClick={() => setActiveTab('MODEL_REVISION')}
+          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === 'MODEL_REVISION'
+              ? 'border-indigo-500 text-indigo-400 bg-indigo-500/10 rounded-t-lg'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 text-amber-400" />
+          Model Revision Engine
         </button>
 
         <button
@@ -282,7 +396,7 @@ export const WorldModelInspector: React.FC = () => {
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-slate-400 font-mono">
                         <span>Tensor Features:</span>
-                        <span>Confidence: {(ent.confidence * 100).toFixed(0)}%</span>
+                        <span>Confidence ($\kappa$): {(ent.confidence * 100).toFixed(0)}%</span>
                       </div>
                       <div className="flex gap-1">
                         {ent.features.map((val, idx) => (
@@ -295,6 +409,28 @@ export const WorldModelInspector: React.FC = () => {
                         ))}
                       </div>
                     </div>
+
+                    {/* Epistemic State Metrics */}
+                    {ent.epistemicState && (
+                      <div className="pt-2 border-t border-slate-800/80 grid grid-cols-4 gap-1 text-[10px] font-mono text-center">
+                        <div className="bg-slate-950 p-1 rounded border border-slate-800">
+                          <span className="text-slate-500 block">$\alpha$ Auth</span>
+                          <span className="text-cyan-400 font-bold">{(ent.epistemicState.alphaAuthority * 100).toFixed(0)}%</span>
+                        </div>
+                        <div className="bg-slate-950 p-1 rounded border border-slate-800">
+                          <span className="text-slate-500 block">$\sigma$ Stab</span>
+                          <span className="text-teal-400 font-bold">{(ent.epistemicState.sigmaStability * 100).toFixed(0)}%</span>
+                        </div>
+                        <div className="bg-slate-950 p-1 rounded border border-slate-800">
+                          <span className="text-slate-500 block">$\upsilon$ Vol</span>
+                          <span className="text-amber-400 font-bold">{(ent.epistemicState.upsilonVolatility * 100).toFixed(0)}%</span>
+                        </div>
+                        <div className="bg-slate-950 p-1 rounded border border-slate-800">
+                          <span className="text-slate-500 block">c Con</span>
+                          <span className="text-rose-400 font-bold">{ent.epistemicState.cContradiction}</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -328,7 +464,127 @@ export const WorldModelInspector: React.FC = () => {
                   );
                 })}
               </div>
+
+              {/* Uncertainty Tensor Metrics Box */}
+              {data?.tensorState?.uncertaintyTensor && (
+                <div className="p-4 bg-slate-900/90 rounded-xl border border-slate-800 space-y-3 mt-6">
+                  <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <Activity className="w-4 h-4 text-amber-400" />
+                    Uncertainty Tensor (T_Uncertainty)
+                  </h4>
+                  <div className="space-y-2 text-xs font-mono">
+                    {data.tensorState.uncertaintyTensor.metrics.slice(0, 4).map((m, idx) => (
+                      <div key={idx} className="p-2 bg-slate-950 rounded border border-slate-800/80 flex items-center justify-between">
+                        <span className="text-slate-300 truncate max-w-[120px]">{m.targetId}</span>
+                        <div className="flex gap-2 text-[10px]">
+                          <span className="text-cyan-400">$\kappa$: {(m.kappaConfidence * 100).toFixed(0)}%</span>
+                          <span className="text-amber-400">$\upsilon$: {(m.volatility * 100).toFixed(0)}%</span>
+                          <span className="text-purple-400">Entropy: {m.entropy}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: MODEL REVISION */}
+      {activeTab === 'MODEL_REVISION' && (
+        <div className="space-y-6">
+          {/* Interactive Model Revision Pass Trigger */}
+          <div className="p-6 bg-slate-900/90 rounded-2xl border border-amber-500/30 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-6 h-6 text-amber-400" />
+                <h3 className="text-lg font-bold text-white">Interactive Model Revision Trigger</h3>
+              </div>
+              <span className="px-2.5 py-1 bg-amber-500/20 text-amber-300 text-xs font-mono font-bold rounded-lg border border-amber-500/30">
+                Prediction Error Revision Engine
+              </span>
+            </div>
+            <p className="text-xs text-slate-300">
+              Each AI reasoning pass compares prior model predictions against observed outputs, computes prediction error ($\delta$), and performs dynamic tensor updates across Entity, Relationship, Temporal, and Uncertainty tensors.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">Pass Input / Prompt:</label>
+                <textarea
+                  value={testPrompt}
+                  onChange={(e) => setTestPrompt(e.target.value)}
+                  rows={3}
+                  className="w-full bg-slate-950 text-slate-100 p-3 text-xs font-mono rounded-xl border border-slate-800 focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">Pass Observed Output / Result:</label>
+                <textarea
+                  value={testOutput}
+                  onChange={(e) => setTestOutput(e.target.value)}
+                  rows={3}
+                  className="w-full bg-slate-950 text-slate-100 p-3 text-xs font-mono rounded-xl border border-slate-800 focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                onClick={handleTriggerRevisionPass}
+                disabled={revising}
+                className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-indigo-600 hover:from-amber-600 hover:to-indigo-700 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all flex items-center gap-2 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${revising ? 'animate-spin' : ''}`} />
+                {revising ? 'Computing Prediction Error...' : 'Execute Model Revision Pass'}
+              </button>
+            </div>
+
+            {lastRevisionReceipt && (
+              <div className="p-4 bg-slate-950 rounded-xl border border-indigo-500/40 text-xs font-mono space-y-2 mt-4">
+                <div className="flex items-center justify-between text-indigo-300 font-bold">
+                  <span>Model Revision Receipt #{lastRevisionReceipt.revisionId}</span>
+                  <span className="text-amber-400">Surprise Error Delta ($\delta$): {(lastRevisionReceipt.predictionErrorDelta * 100).toFixed(1)}%</span>
+                </div>
+                <div className="text-slate-400">Prior Prediction: <span className="text-slate-200">{lastRevisionReceipt.priorPrediction}</span></div>
+                <div className="text-slate-400">Revised Timescales: <span className="text-cyan-400">[{lastRevisionReceipt.revisedTimescales.join(', ')}]</span></div>
+                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-800 text-center text-[11px]">
+                  <div className="bg-slate-900 p-2 rounded">Entities: {lastRevisionReceipt.tensorChanges.entitiesModified}</div>
+                  <div className="bg-slate-900 p-2 rounded">Relations: {lastRevisionReceipt.tensorChanges.relationshipsModified}</div>
+                  <div className="bg-slate-900 p-2 rounded">Trajectories: {lastRevisionReceipt.tensorChanges.trajectoriesUpdated}</div>
+                  <div className="bg-slate-900 p-2 rounded">Uncertainty: {lastRevisionReceipt.tensorChanges.uncertaintyAdjusted}</div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Model Revision Log History */}
+          <div className="p-6 bg-slate-900/90 rounded-2xl border border-slate-800 space-y-4">
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Clock className="w-5 h-5 text-indigo-400" />
+              Recent Model Revision Receipts History
+            </h3>
+
+            {data?.tensorState?.modelRevision?.recentRevisions && data.tensorState.modelRevision.recentRevisions.length > 0 ? (
+              <div className="space-y-3">
+                {data.tensorState.modelRevision.recentRevisions.map((rev) => (
+                  <div key={rev.revisionId} className="p-4 bg-slate-950 rounded-xl border border-slate-800 text-xs font-mono space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-indigo-400 font-bold">{rev.passType} [{rev.revisionId}]</span>
+                      <span className="text-amber-400 font-bold">Error Delta: {(rev.predictionErrorDelta * 100).toFixed(1)}%</span>
+                    </div>
+                    <div className="text-slate-300">Prior: {rev.priorPrediction}</div>
+                    <div className="text-slate-400 truncate">Observed: {rev.observedOutput}</div>
+                    <div className="text-[10px] text-slate-500">{new Date(rev.timestamp).toLocaleTimeString()}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-6 bg-slate-950 text-center text-slate-400 text-xs rounded-xl">
+                No previous model revision passes recorded yet. Submit a query or trigger a test pass above.
+              </div>
+            )}
           </div>
         </div>
       )}

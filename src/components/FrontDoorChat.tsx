@@ -154,17 +154,32 @@ export const FrontDoorChat: React.FC<FrontDoorChatProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 flex flex-col min-h-[calc(100vh-5rem)]">
-      {/* Front Door Welcome Header */}
-      <div className="text-center mb-8">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-mono text-cyan-400 mb-4 shadow-sm">
+      {/* Front Door Welcome Header with Emblem */}
+      <div className="text-center mb-8 flex flex-col items-center">
+        <div className="relative group mb-4">
+          <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-indigo-500 via-cyan-500 to-purple-500 opacity-30 blur-md group-hover:opacity-60 transition duration-500" />
+          <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden border-2 border-indigo-500/50 shadow-2xl bg-slate-950 flex items-center justify-center">
+            <img
+              src="/src/assets/images/versa_sentinel_logo_1786119279531.jpg"
+              alt="VERSA AI Sentinel Emblem"
+              className="w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          </div>
+        </div>
+
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-mono text-cyan-400 mb-3 shadow-sm">
           <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-          <span>ANAMNESIS SENTINEL COGNITIVE MACHINE</span>
+          <span>VERSA AI SENTINEL</span>
         </div>
         <h2 className="text-3xl font-extrabold tracking-tight text-slate-100 sm:text-4xl">
-          What are we exploring?
+          REMEMBER WITHOUT OBEYING
         </h2>
+        <p className="mt-2 text-xs font-mono text-indigo-400 uppercase tracking-widest">
+          Observe • Evaluate • Protect • Guide
+        </p>
         <p className="mt-2 text-sm text-slate-400 max-w-xl mx-auto">
-          Versa AI is an autonomous, governed cognitive assistant. Truth before confidence. Admits when uncertain. Remembers without obeying.
+          Versa AI is an autonomous, governed cognitive substrate. Truth before confidence. Admits when uncertain. Grounded in multi-timescale reality.
         </p>
       </div>
 

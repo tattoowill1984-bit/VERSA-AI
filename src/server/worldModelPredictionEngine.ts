@@ -6,6 +6,14 @@ export enum TimescaleTier {
   SLOW = 'SLOW',     // Core Identity/Grounding Axioms (days/permanent) - High evidence threshold required
 }
 
+export interface EpistemicVector {
+  kappaConfidence: number;  // Subjective probability [0..1]
+  alphaAuthority: number;   // Trust tier of source [0..1]
+  sigmaStability: number;   // Resistance to decay / temporal persistence [0..1]
+  upsilonVolatility: number;// Measured variance / surprise vulnerability [0..1]
+  cContradiction: number;   // Logical ambiguity / conflict magnitude [0..1]
+}
+
 export interface EntityVector {
   id: string;
   name: string;
@@ -14,6 +22,7 @@ export interface EntityVector {
   timescale: TimescaleTier;
   persistentIdentity: string;
   confidence: number;
+  epistemicState: EpistemicVector; // Synthesized Epistemic Vector
   lastUpdated: number;
 }
 
@@ -84,6 +93,13 @@ export class WorldModelPredictionEngine {
       timescale: TimescaleTier.SLOW,
       persistentIdentity: 'usr-will-master-identity',
       confidence: 0.99,
+      epistemicState: {
+        kappaConfidence: 0.99,
+        alphaAuthority: 1.0,
+        sigmaStability: 0.98,
+        upsilonVolatility: 0.02,
+        cContradiction: 0.0,
+      },
       lastUpdated: Date.now(),
     };
 
@@ -95,6 +111,13 @@ export class WorldModelPredictionEngine {
       timescale: TimescaleTier.SLOW,
       persistentIdentity: 'sys-versa-substrate',
       confidence: 1.0,
+      epistemicState: {
+        kappaConfidence: 1.0,
+        alphaAuthority: 1.0,
+        sigmaStability: 0.99,
+        upsilonVolatility: 0.01,
+        cContradiction: 0.0,
+      },
       lastUpdated: Date.now(),
     };
 
@@ -107,6 +130,13 @@ export class WorldModelPredictionEngine {
       timescale: TimescaleTier.MEDIUM,
       persistentIdentity: 'ctx-workspace-theme',
       confidence: 0.92,
+      epistemicState: {
+        kappaConfidence: 0.92,
+        alphaAuthority: 0.85,
+        sigmaStability: 0.80,
+        upsilonVolatility: 0.12,
+        cContradiction: 0.0,
+      },
       lastUpdated: Date.now(),
     };
 
@@ -119,6 +149,13 @@ export class WorldModelPredictionEngine {
       timescale: TimescaleTier.FAST,
       persistentIdentity: 'obj-transient-desk-mug',
       confidence: 0.75,
+      epistemicState: {
+        kappaConfidence: 0.75,
+        alphaAuthority: 0.60,
+        sigmaStability: 0.30,
+        upsilonVolatility: 0.45,
+        cContradiction: 0.05,
+      },
       lastUpdated: Date.now(),
     };
 
@@ -228,6 +265,13 @@ export class WorldModelPredictionEngine {
       timescale: TimescaleTier.FAST,
       persistentIdentity: `frame-obs-${Date.now()}`,
       confidence: 0.85,
+      epistemicState: {
+        kappaConfidence: 0.85,
+        alphaAuthority: 0.70,
+        sigmaStability: 0.25,
+        upsilonVolatility: errorMagnitude,
+        cContradiction: errorMagnitude > 0.6 ? 0.2 : 0.0,
+      },
       lastUpdated: Date.now(),
     };
     this.entities.set(transientId, newFastEntity);
@@ -263,6 +307,13 @@ export class WorldModelPredictionEngine {
           timescale: TimescaleTier.MEDIUM,
           persistentIdentity: `pref-${prefVal.toLowerCase().replace(/\s+/g, '_')}`,
           confidence: 0.90,
+          epistemicState: {
+            kappaConfidence: 0.90,
+            alphaAuthority: 0.85,
+            sigmaStability: 0.75,
+            upsilonVolatility: 0.15,
+            cContradiction: 0.0,
+          },
           lastUpdated: Date.now(),
         });
       }

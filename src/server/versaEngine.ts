@@ -20,6 +20,7 @@ import { SYSTEM_REGISTRY } from './registry.js';
 import { SYSTEM_TOOL_REGISTRY } from './autonomousTools.ts';
 import { SYSTEM_LONG_HORIZON_PLANNER } from './longHorizonPlanner.ts';
 import { SYSTEM_WORLD_MODEL } from './worldModelPredictionEngine.ts';
+import { SYSTEM_TENSOR_STATE } from './worldModelTensorState.ts';
 
 export class VersaEngine {
   private kms = SYSTEM_KMS;
@@ -353,6 +354,22 @@ export class VersaEngine {
       `Simulated ${tauSim.counterfactualsCount} counterfactuals. Friction cost: ${tauSim.frictionCost}. Findings: ${tauSim.findings.join(' | ')}`
     );
 
+    // 9b. WORLD MODEL TENSOR REVISION
+    const tensorRevisionReceipt = SYSTEM_TENSOR_STATE.performModelRevision(userPrompt, {
+      passId: executionId,
+      passType: 'AI_REASONING_PASS_SYNTHESIS',
+      outputText: uwamResult.response,
+      metadata: { postureLevel, frictionCost: tauSim.frictionCost },
+    });
+
+    addSpineStep(
+      'WORLD MODEL TENSOR REVISION',
+      'Tensor State Engine',
+      'PASSED',
+      `Model Revision performed. Prediction Error Delta: ${(tensorRevisionReceipt.predictionErrorDelta * 100).toFixed(1)}%. Revised Tensors: Entities (${tensorRevisionReceipt.tensorChanges.entitiesModified}), Relations (${tensorRevisionReceipt.tensorChanges.relationshipsModified}), Trajectories (${tensorRevisionReceipt.tensorChanges.trajectoriesUpdated}), Uncertainty (${tensorRevisionReceipt.tensorChanges.uncertaintyAdjusted}).`,
+      tensorRevisionReceipt
+    );
+
     // 10. SENTINEL GOVERNOR & FORMAL POLICY CONTRACT
     const policyEvaluation = FormalPolicyContract.evaluateInvariants(irClaims, contradictions, postureLevel);
 
@@ -495,6 +512,7 @@ export class VersaEngine {
       activeSensors,
       lastObservationTimestamp: Date.now(),
       worldModelSummary: SYSTEM_WORLD_MODEL.getWorldModelSummary(),
+      tensorStateSummary: SYSTEM_TENSOR_STATE.getTensorStateSummary(),
       processHealth: 'OPTIMAL' as const,
     };
   }
