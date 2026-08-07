@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile state and preferences",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "User email address" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "photoURL": { "type": "string", "description": "Avatar image URL" },
+        "createdAt": { "type": "string", "description": "Creation ISO timestamp" },
+        "updatedAt": { "type": "string", "description": "Last update ISO timestamp" }
+      },
+      "required": ["uid", "email"]
+    },
+    "DriveFile": {
+      "title": "DriveFile",
+      "description": "Metadata for Google Drive files accessed or imported into Versa Memory Vault",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Google Drive File ID" },
+        "name": { "type": "string", "description": "File title" },
+        "mimeType": { "type": "string", "description": "MIME type" },
+        "webViewLink": { "type": "string", "description": "Google Drive view link" },
+        "iconLink": { "type": "string", "description": "Drive icon URL" },
+        "ownerUid": { "type": "string", "description": "Owner User UID" },
+        "syncedAt": { "type": "string", "description": "Sync ISO timestamp" }
+      },
+      "required": ["id", "name", "ownerUid"]
+    },
+    "MemoryVaultNode": {
+      "title": "MemoryVaultNode",
+      "description": "Persisted Anamnesis long-term memory graph node",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Node ID" },
+        "concept": { "type": "string", "description": "Concept key" },
+        "summary": { "type": "string", "description": "Fact or summary" },
+        "confidence": { "type": "number", "description": "Confidence score 0-1" },
+        "source": { "type": "string", "description": "Origin source, e.g., drive, vision, chat" },
+        "ownerUid": { "type": "string", "description": "Owner User UID" },
+        "updatedAt": { "type": "string", "description": "Timestamp" }
+      },
+      "required": ["id", "concept", "summary", "ownerUid"]
+    },
+    "BurnLog": {
+      "title": "BurnLog",
+      "description": "Governance veto and security mitigation log entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Burn log ID" },
+        "timestamp": { "type": "string", "description": "ISO timestamp" },
+        "reason": { "type": "string", "description": "Veto reason or trigger" },
+        "failedPath": { "type": "string", "description": "Target component or path" },
+        "mitigationConstraint": { "type": "string", "description": "Applied governance rule" },
+        "ownerUid": { "type": "string", "description": "Owner User UID" }
+      },
+      "required": ["id", "timestamp", "reason", "ownerUid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile collection indexed by auth UID"
+    },
+    "/users/{userId}/drive_files/{fileId}": {
+      "schema": { "$ref": "#/entities/DriveFile" },
+      "description": "User's Google Drive files metadata"
+    },
+    "/users/{userId}/memory_nodes/{nodeId}": {
+      "schema": { "$ref": "#/entities/MemoryVaultNode" },
+      "description": "Persisted Anamnesis long-term memory nodes"
+    },
+    "/users/{userId}/burn_logs/{logId}": {
+      "schema": { "$ref": "#/entities/BurnLog" },
+      "description": "Governance burn logs for security audit"
+    }
+  }
+}

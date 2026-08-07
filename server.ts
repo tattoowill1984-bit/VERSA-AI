@@ -6,6 +6,7 @@ import { SubstrateEvaluationHarness } from './src/server/evaluator.js';
 import { SYSTEM_VERSA_ENGINE } from './src/server/versaEngine.js';
 import { SYSTEM_TOOL_REGISTRY } from './src/server/autonomousTools.js';
 import { SYSTEM_LONG_HORIZON_PLANNER } from './src/server/longHorizonPlanner.js';
+import { SYSTEM_WORLD_MODEL } from './src/server/worldModelPredictionEngine.js';
 
 async function startServer() {
   const app = express();
@@ -121,6 +122,16 @@ async function startServer() {
   app.get('/api/versa/memory', (req, res) => {
     const memories = SYSTEM_VERSA_ENGINE.getMemoryFacts();
     res.json({ memories, count: memories.length });
+  });
+
+  // Get World Model Tensors & Prediction Machine Summary
+  app.get('/api/versa/world-model', (req, res) => {
+    try {
+      const summary = SYSTEM_WORLD_MODEL.getWorldModelSummary();
+      res.json(summary);
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to retrieve World Model summary', details: String(err) });
+    }
   });
 
   // Add explicit fact or profile preference to Memory Vault

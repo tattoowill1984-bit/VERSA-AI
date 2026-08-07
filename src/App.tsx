@@ -8,12 +8,14 @@ import { GovernancePanel } from './components/GovernancePanel.js';
 import { MemoryVaultInspector } from './components/MemoryVaultInspector.js';
 import { AutonomousAgentPanel } from './components/AutonomousAgentPanel.js';
 import { ContinuousSensoryPanel } from './components/ContinuousSensoryPanel.js';
+import { GoogleDrivePanel } from './components/GoogleDrivePanel.js';
+import { WorldModelInspector } from './components/WorldModelInspector.js';
 import { PolicyGovernorModal, ProposedTierAction } from './components/PolicyGovernorModal.js';
 import { BurnLogEntry, CommitReceipt, MerkleNode, PostureLevel, QuarantinedBranch, VersaExecutionResult } from './types.js';
 import { useCameraStream } from './hooks/useCameraStream.js';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory' | 'autonomous'>('chat');
+  const [activeTab, setActiveTab] = useState<'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory' | 'autonomous' | 'drive' | 'worldmodel'>('chat');
   const [posture, setPosture] = useState<PostureLevel>(PostureLevel.NORMAL);
   const [activeKid, setActiveKid] = useState<string>('kid-2026-q3-001');
   const [ledgerNodes, setLedgerNodes] = useState<MerkleNode[]>([]);
@@ -304,6 +306,9 @@ export default function App() {
             activeGoal={lastExecution?.activeLongHorizonGoal}
           />
         )}
+
+        {activeTab === 'drive' && <GoogleDrivePanel />}
+        {activeTab === 'worldmodel' && <WorldModelInspector />}
       </main>
 
       {/* TIERED POLICY GOVERNOR MODAL */}

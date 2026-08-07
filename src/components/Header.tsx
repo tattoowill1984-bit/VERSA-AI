@@ -1,10 +1,10 @@
 import React from 'react';
-import { Cpu, Shield, GitBranch, AlertTriangle, PlayCircle, Lock, RefreshCw, Layers, Database, Workflow } from 'lucide-react';
+import { Cpu, Shield, GitBranch, AlertTriangle, PlayCircle, Lock, RefreshCw, Layers, Database, Workflow, HardDrive, Globe } from 'lucide-react';
 import { PostureLevel } from '../types.js';
 
 interface HeaderProps {
-  activeTab: 'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory' | 'autonomous';
-  setActiveTab: (tab: 'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory' | 'autonomous') => void;
+  activeTab: 'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory' | 'autonomous' | 'drive' | 'worldmodel';
+  setActiveTab: (tab: 'chat' | 'spine' | 'dag' | 'epistemic' | 'governance' | 'memory' | 'autonomous' | 'drive' | 'worldmodel') => void;
   posture: PostureLevel;
   activeKid: string;
   ledgerLength: number;
@@ -158,6 +158,29 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Workflow className="w-3.5 h-3.5" />
               <span>Autonomous Fabric</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('drive')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all ${
+                activeTab === 'drive'
+                  ? 'bg-blue-500/20 text-blue-300 font-semibold border border-blue-500/30'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              <HardDrive className="w-3.5 h-3.5 text-blue-400" />
+              <span>Google Drive</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('worldmodel')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all ${
+                activeTab === 'worldmodel'
+                  ? 'bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-500/30'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5 text-indigo-400" />
+              <span>World Model</span>
             </button>
 
           </div>

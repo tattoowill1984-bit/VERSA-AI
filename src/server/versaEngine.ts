@@ -19,6 +19,7 @@ import { ImmutableEventLedger } from './ledger.js';
 import { SYSTEM_REGISTRY } from './registry.js';
 import { SYSTEM_TOOL_REGISTRY } from './autonomousTools.ts';
 import { SYSTEM_LONG_HORIZON_PLANNER } from './longHorizonPlanner.ts';
+import { SYSTEM_WORLD_MODEL } from './worldModelPredictionEngine.ts';
 
 export class VersaEngine {
   private kms = SYSTEM_KMS;
@@ -172,6 +173,16 @@ export class VersaEngine {
 
     const obsNode = this.ledger.append(obsArtifact);
     addSpineStep('OBSERVATION ENVELOPE', 'Ingress Layer', 'PASSED', `Wrapped observation '${obsArtifact.artifact_id}' [modality: ${inputModality}] into Merkle DAG.`);
+
+    // 3b. WORLD MODEL PREDICTION MACHINE & TIMESCALE HIERARCHY
+    const worldModelUpdate = SYSTEM_WORLD_MODEL.processObservationAndRevise(userPrompt, options);
+    addSpineStep(
+      'WORLD MODEL PREDICTION MACHINE',
+      'Prediction Engine',
+      'PASSED',
+      `Prior prediction evaluated. Surprise Error Delta: ${(worldModelUpdate.predictionResult.errorMagnitude * 100).toFixed(1)}%. Revised Tensors: [${worldModelUpdate.predictionResult.revisedTimescales.join(', ')}]. Calibration Score: ${worldModelUpdate.calibrationScore}%.`,
+      worldModelUpdate
+    );
 
     // 4. FAST LOOP TRIAGE
     addSpineStep('FAST LOOP', 'Operational Layer', 'PASSED', 'Triage completed: Routed to Anamnesis memory retrieval and Cognitive Fabric.');
@@ -483,6 +494,7 @@ export class VersaEngine {
       memoryCount: this.memoryFactsStore.length,
       activeSensors,
       lastObservationTimestamp: Date.now(),
+      worldModelSummary: SYSTEM_WORLD_MODEL.getWorldModelSummary(),
       processHealth: 'OPTIMAL' as const,
     };
   }
