@@ -1,6 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Cpu, ShieldCheck, CheckCircle2, ChevronDown, ChevronUp, AlertCircle, FileCode, ArrowRight, Zap, Sparkles, Image as ImageIcon, Mic, MicOff, Volume2, X, Eye } from 'lucide-react';
+import { Send, Cpu, ShieldCheck, CheckCircle2, ChevronDown, ChevronUp, AlertCircle, FileCode, ArrowRight, Zap, Sparkles, Image as ImageIcon, Mic, MicOff, Volume2, X, Eye, Bell, RefreshCw, Radio } from 'lucide-react';
 import { VersaExecutionResult } from '../types.js';
+
+interface ProactiveInsight {
+  id: string;
+  timestamp: number;
+  triggerType: string;
+  title: string;
+  insightText: string;
+  recommendedAction?: string;
+  urgency: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  read: boolean;
+}
 
 interface FrontDoorChatProps {
   onExecutePrompt: (
@@ -28,7 +39,61 @@ export const FrontDoorChat: React.FC<FrontDoorChatProps> = ({
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Background Proactive Insights State
+  const [proactiveInsights, setProactiveInsights] = useState<ProactiveInsight[]>([]);
+  const [isProactivePolling, setIsProactivePolling] = useState(true);
+  const [isManualPolling, setIsManualPolling] = useState(false);
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  const fetchProactiveInsights = async () => {
+    try {
+      const res = await fetch('/api/versa/proactive-insights');
+      if (res.ok) {
+        const data = await res.json();
+        setProactiveInsights(data.insights || []);
+        setIsProactivePolling(Boolean(data.isPolling));
+      }
+    } catch (e) {
+      console.error('Proactive insights poll error:', e);
+    }
+  };
+
+  useEffect(() => {
+    fetchProactiveInsights();
+    const interval = setInterval(() => {
+      if (isProactivePolling) {
+        fetchProactiveInsights();
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [isProactivePolling]);
+
+  const handleTriggerManualPoll = async () => {
+    setIsManualPolling(true);
+    try {
+      await fetch('/api/versa/proactive-insights/poll', { method: 'POST' });
+      await fetchProactiveInsights();
+    } catch (e) {
+      console.error('Manual poll error:', e);
+    } finally {
+      setIsManualPolling(false);
+    }
+  };
+
+  const handleTogglePolling = async () => {
+    try {
+      const nextState = !isProactivePolling;
+      await fetch('/api/versa/proactive-insights/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enable: nextState }),
+      });
+      setIsProactivePolling(nextState);
+    } catch (e) {
+      console.error('Toggle polling error:', e);
+    }
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -203,6 +268,92 @@ export const FrontDoorChat: React.FC<FrontDoorChatProps> = ({
           </div>
         </div>
       )}
+
+      {/* AUTOMATED BACKGROUND PROACTIVE INSIGHTS ENGINE PANEL */}
+      <div className="mb-8 bg-slate-950/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+          <div className="flex items-center gap-2 text-xs font-mono font-semibold text-cyan-400">
+            <Radio className="w-4 h-4 text-cyan-400 animate-pulse" />
+            <span>AUTOMATED PROACTIVE INSIGHTS ENGINE</span>
+            <span className="text-[10px] text-slate-500 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+              {isProactivePolling ? 'POLLING ACTIVE (2026)' : 'POLLING PAUSED'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleTriggerManualPoll}
+              disabled={isManualPolling}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 font-mono transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isManualPolling ? 'animate-spin' : ''}`} />
+              <span>Poll Context</span>
+            </button>
+
+            <button
+              onClick={handleTogglePolling}
+              className={`px-2.5 py-1 rounded-lg border text-xs font-mono transition-colors ${
+                isProactivePolling
+                  ? 'bg-emerald-950/50 border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/50'
+                  : 'bg-slate-900 border-slate-700 text-slate-400 hover:bg-slate-800'
+              }`}
+            >
+              {isProactivePolling ? 'Loop: ON' : 'Loop: OFF'}
+            </button>
+          </div>
+        </div>
+
+        {/* Recent Insights List */}
+        <div className="mt-3 space-y-2.5 max-h-56 overflow-y-auto pr-1">
+          {proactiveInsights.length === 0 ? (
+            <p className="text-xs font-mono text-slate-500 italic py-2">
+              Polling background triggers... No urgent context alerts generated yet.
+            </p>
+          ) : (
+            proactiveInsights.slice(0, 4).map((insight) => {
+              const urgencyColor =
+                insight.urgency === 'CRITICAL'
+                  ? 'bg-rose-950/80 border-rose-500/50 text-rose-300'
+                  : insight.urgency === 'HIGH'
+                  ? 'bg-amber-950/80 border-amber-500/50 text-amber-300'
+                  : insight.urgency === 'MEDIUM'
+                  ? 'bg-cyan-950/80 border-cyan-500/50 text-cyan-300'
+                  : 'bg-indigo-950/80 border-indigo-500/50 text-indigo-300';
+
+              const timeStr = new Date(insight.timestamp).toLocaleTimeString('en-US', { hour12: false });
+
+              return (
+                <div
+                  key={insight.id}
+                  className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs space-y-1.5 transition-all hover:border-slate-700"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-mono">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${urgencyColor}`}>
+                        {insight.urgency}
+                      </span>
+                      <span className="text-[10px] text-slate-400 uppercase tracking-wide bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
+                        {insight.triggerType}
+                      </span>
+                      <span className="font-semibold text-slate-200">{insight.title}</span>
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-500">{timeStr}</span>
+                  </div>
+
+                  <p className="text-slate-300 leading-relaxed font-sans">{insight.insightText}</p>
+
+                  {insight.recommendedAction && (
+                    <div className="text-[11px] font-mono text-cyan-400 flex items-center gap-1.5">
+                      <Zap className="w-3 h-3 text-cyan-400" />
+                      <span>Action: {insight.recommendedAction}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
 
       {/* Message & Execution History (Chronological: Oldest at top, Newest at bottom) */}
       <div className="flex-1 space-y-6 mb-8">

@@ -77,7 +77,12 @@ export class CognitiveFabric {
       postureGuidance = 'Posture: STONEWALL. Defensive posture active.';
     }
 
+    const currentIsoDate = new Date().toISOString();
     const systemInstruction = `You are Versa AI, an autonomous cognitive engine powered by the Anamnesis Sentinel v2.0 persistent memory substrate.
+
+TEMPORAL ANCHOR & SYSTEM DATE:
+- The current year is 2026. Current system timestamp: ${currentIsoDate}.
+- Always answer with full awareness that the current year is 2026 (NOT 2024 or 2025).
 
 CRITICAL PERSISTENT MEMORY DIRECTIVES:
 1. You HAVE access to persistent memory and historical conversation context provided in the ANAMNESIS MEMORY VAULT section.

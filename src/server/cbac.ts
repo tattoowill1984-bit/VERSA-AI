@@ -1,6 +1,14 @@
 import crypto from 'node:crypto';
-import { CapabilityToken, PermissionNamespace } from '../types.js';
+import { CapabilityToken, PermissionNamespace, PostureLevel } from '../types.js';
 import { ProductionKMS } from './kms.js';
+import { SYSTEM_GOVERNOR } from './governor.js';
+
+export interface VisualPresenceEnvelope {
+  cameraActive: boolean;
+  operatorFaceDetected: boolean;
+  confidenceScore?: number;
+  lastFrameTimestamp?: number;
+}
 
 export class CapabilityGuard {
   private kms: ProductionKMS;
@@ -45,7 +53,14 @@ export class CapabilityGuard {
     };
   }
 
-  public authorize(token: CapabilityToken, requiredNamespace: PermissionNamespace): { authorized: boolean; reason?: string } {
+  public authorize(
+    token: CapabilityToken,
+    requiredNamespace: PermissionNamespace,
+    options?: {
+      visualPresence?: VisualPresenceEnvelope;
+      requireVisualPresence?: boolean;
+    }
+  ): { authorized: boolean; reason?: string; elevatedStonewall?: boolean } {
     // 1. Cryptographic signature check
     const unsignedToken: Omit<CapabilityToken, 'signature'> = {
       token_id: token.token_id,
@@ -74,7 +89,34 @@ export class CapabilityGuard {
       return { authorized: false, reason: `Namespace '${requiredNamespace}' not granted` };
     }
 
-    // 4. Invocation limit check
+    // 4. VISUAL PRESENCE CAPABILITY GUARD (Preventing Remote Hijacking)
+    const isSensitiveNamespace =
+      requiredNamespace === PermissionNamespace.EXECUTE_TOOL ||
+      requiredNamespace === PermissionNamespace.WRITE_MEMORY ||
+      requiredNamespace === PermissionNamespace.NETWORK_OUTBOUND;
+
+    if (options?.requireVisualPresence || isSensitiveNamespace) {
+      const envelope = options?.visualPresence;
+      const isVerified = envelope && envelope.cameraActive && envelope.operatorFaceDetected;
+
+      if (!isVerified) {
+        console.warn(`[VISUAL SESSION SECURITY ALERT] Remote hijacking defense triggered. Operator face missing in continuous stream for namespace '${requiredNamespace}'. Elevating to STONEWALL posture.`);
+        SYSTEM_GOVERNOR.setPosture(PostureLevel.STONEWALL);
+        SYSTEM_GOVERNOR.recordBurnLog(
+          `Unanchored execution attempt without operator visual presence for namespace ${requiredNamespace}`,
+          'cbac_capability_guard_visual_anchor',
+          'Camera inactive or operator face not recognized in active optical envelope',
+          'Require active operator visual face anchor before executing privileged commands.'
+        );
+        return {
+          authorized: false,
+          reason: `[SECURITY ALERT: VISUAL_PRESENCE_FAIL] Operator face anchor not recognized in continuous camera stream. Action blocked to prevent remote hijacking. System elevated to STONEWALL posture.`,
+          elevatedStonewall: true,
+        };
+      }
+    }
+
+    // 5. Invocation limit check
     const currentUsage = this.invocationCounts.get(token.token_id) || 0;
     if (currentUsage >= token.max_invocations) {
       console.error(`[SECURITY ALERT] Invocation quota exceeded for token: ${token.token_id}`);
@@ -89,3 +131,4 @@ export class CapabilityGuard {
     return this.invocationCounts.get(tokenId) || 0;
   }
 }
+

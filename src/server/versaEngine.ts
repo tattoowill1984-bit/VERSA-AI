@@ -90,11 +90,12 @@ export class VersaEngine {
     options?: {
       imageData?: { mimeType: string; data: string };
       modality?: 'text' | 'vision' | 'audio';
+      visualPresence?: { cameraActive: boolean; operatorFaceDetected: boolean; confidenceScore?: number };
     }
   ): Promise<VersaExecutionResult> {
     const executionId = `exec-${crypto.randomUUID().slice(0, 8)}`;
     const spineTrace: ExecutionSpineStep[] = [];
-    const postureLevel = this.governor.getPosture();
+    let postureLevel = this.governor.getPosture();
 
     const addSpineStep = (
       name: string,
@@ -143,7 +144,15 @@ export class VersaEngine {
       3600
     );
 
-    addSpineStep('CAPABILITY FABRIC', 'CBAC Security', 'PASSED', `Minted capability token '${execToken.token_id}' signed via KMS.`);
+    // Evaluate Visual Session Capability Guard
+    const visEnvelope = options?.visualPresence;
+    const isVisualVerified = visEnvelope && visEnvelope.cameraActive && visEnvelope.operatorFaceDetected;
+    addSpineStep(
+      'CAPABILITY FABRIC',
+      'CBAC Security',
+      'PASSED',
+      `Minted token '${execToken.token_id}'. Operator Visual Anchor: ${isVisualVerified ? 'VERIFIED' : 'UNANCHORED'}.`
+    );
 
     // 3. OBSERVATION ENVELOPE
     const obsArtifact: FormalArtifact = {

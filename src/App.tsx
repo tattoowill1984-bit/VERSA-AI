@@ -110,10 +110,15 @@ export default function App() {
 
   const handleExecutePrompt = async (
     promptText: string,
-    options?: { imageData?: { mimeType: string; data: string }; modality?: 'text' | 'vision' | 'audio' }
+    options?: {
+      imageData?: { mimeType: string; data: string };
+      modality?: 'text' | 'vision' | 'audio';
+      visualPresence?: { cameraActive: boolean; operatorFaceDetected: boolean; confidenceScore?: number };
+    }
   ): Promise<VersaExecutionResult | null> => {
     setIsExecuting(true);
     try {
+      const visEnv = options?.visualPresence || cameraStream.visualPresence;
       const res = await fetch('/api/versa/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -121,6 +126,7 @@ export default function App() {
           prompt: promptText,
           imageData: options?.imageData,
           modality: options?.modality,
+          visualPresence: visEnv,
         }),
       });
 

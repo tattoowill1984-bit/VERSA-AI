@@ -9,6 +9,7 @@ import { SYSTEM_LONG_HORIZON_PLANNER } from './src/server/longHorizonPlanner.js'
 import { SYSTEM_WORLD_MODEL } from './src/server/worldModelPredictionEngine.js';
 import { SYSTEM_TENSOR_STATE } from './src/server/worldModelTensorState.js';
 import { SYSTEM_TEMPORAL_EVIDENCE_ENGINE } from './src/server/temporalEvidenceEngine.js';
+import { SYSTEM_PROACTIVE_INSIGHTS_ENGINE } from './src/server/proactiveInsightsEngine.js';
 
 async function startServer() {
   const app = express();
@@ -26,13 +27,13 @@ async function startServer() {
   // Execute Task through Versa Autonomous Spine
   app.post('/api/versa/execute', async (req, res) => {
     try {
-      const { prompt, imageData, modality } = req.body;
+      const { prompt, imageData, modality, visualPresence } = req.body;
       if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
         res.status(400).json({ error: 'A non-empty prompt is required.' });
         return;
       }
 
-      const options = imageData || modality ? { imageData, modality } : undefined;
+      const options = { imageData, modality, visualPresence };
       const result = await SYSTEM_VERSA_ENGINE.executeTask(prompt, options);
       res.json(result);
     } catch (err: any) {
@@ -41,6 +42,44 @@ async function startServer() {
         error: 'Failed to execute query in Versa AI Substrate.',
         details: err?.message || String(err),
       });
+    }
+  });
+
+  // --- AUTOMATED PROACTIVE INSIGHTS ENDPOINTS ---
+  app.get('/api/versa/proactive-insights', (req, res) => {
+    try {
+      const since = req.query.since ? Number(req.query.since) : undefined;
+      const insights = SYSTEM_PROACTIVE_INSIGHTS_ENGINE.getInsights(since);
+      res.json({
+        insights,
+        isPolling: SYSTEM_PROACTIVE_INSIGHTS_ENGINE.isPolling(),
+        count: insights.length,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to retrieve proactive insights', details: String(err) });
+    }
+  });
+
+  app.post('/api/versa/proactive-insights/poll', (req, res) => {
+    try {
+      const newInsights = SYSTEM_PROACTIVE_INSIGHTS_ENGINE.pollBackgroundContextTriggers();
+      res.json({ success: true, newInsights, count: newInsights.length });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to poll background triggers', details: String(err) });
+    }
+  });
+
+  app.post('/api/versa/proactive-insights/toggle', (req, res) => {
+    try {
+      const { enable } = req.body;
+      if (enable === false) {
+        SYSTEM_PROACTIVE_INSIGHTS_ENGINE.stopBackgroundPolling();
+      } else {
+        SYSTEM_PROACTIVE_INSIGHTS_ENGINE.startBackgroundPolling();
+      }
+      res.json({ success: true, isPolling: SYSTEM_PROACTIVE_INSIGHTS_ENGINE.isPolling() });
+    } catch (err: any) {
+      res.status(500).json({ error: 'Failed to toggle proactive polling', details: String(err) });
     }
   });
 
