@@ -379,3 +379,10 @@ if (import.meta.url.endsWith('temporalEvidence.test.ts') || process.argv[1]?.inc
     process.exit(1);
   });
 }
+
+import { describe, it } from 'vitest';
+describe('Temporal Evidence Integration Suite', () => {
+  it('runs all temporal evidence integration assertions successfully', async () => {
+    await runTemporalEvidenceTests();
+  });
+});

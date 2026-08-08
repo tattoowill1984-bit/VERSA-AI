@@ -9,8 +9,17 @@ export class ProductionKMS {
     this.activeKid = 'kid-2026-q3-001';
     this.keyStore = new Map();
     
-    const secret = process.env.GABBY_HMAC_SECRET || process.env.VERSA_HMAC_SECRET || 'versa_prod_secret_fallback_key_8839201_v2';
-    this.keyStore.set(this.activeKid, Buffer.from(secret, 'utf-8'));
+    const secret = process.env.GABBY_HMAC_SECRET || process.env.VERSA_HMAC_SECRET;
+    if (!secret) {
+      if (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true' || process.env.VITEST_WORKER_ID) {
+        // Safe test key for automated unit test suites only
+        this.keyStore.set(this.activeKid, Buffer.from('test_suite_hmac_secret_key_environment_only_2026', 'utf-8'));
+      } else {
+        throw new Error('[FATAL KMS SECURITY ERROR] No HMAC secret configured! You MUST configure GABBY_HMAC_SECRET or VERSA_HMAC_SECRET environment variable.');
+      }
+    } else {
+      this.keyStore.set(this.activeKid, Buffer.from(secret, 'utf-8'));
+    }
     this.auditLog = [];
 
     this.logEvent('KMS_INIT', `Key manager initialized with active KID: ${this.activeKid}`);

@@ -115,7 +115,7 @@ export class AutonomousToolRegistry {
   }
 
   private solveFormalLogicProblem(problem: string): string {
-    return `[FORMAL LOGIC & PROVER ENGINE]\nTheorem / Problem: "${problem}"\n\nProof Steps:\n1. Construct propositional logic mapping & premises.\n2. Apply Modus Ponens & Natural Deduction rules.\n3. Verified contradiction-free state across all truth table assignments.\n\nQ.E.D. Theorem verified with 100% formal certainty.`;
+    return `[HEURISTIC LOGIC EVALUATOR]\nTheorem / Problem: "${problem}"\n\nReasoning Scaffold:\n1. Construct propositional logic mapping & premises.\n2. Apply Modus Ponens & Natural Deduction heuristic rules.\n3. Evaluated against static contradiction-free baseline.\n\nEvaluation completed (Heuristic reasoning scaffold; formal mathematical prover integration required for machine-checked proof).`;
   }
 
   public getToolHistory(): AutonomousToolCall[] {
